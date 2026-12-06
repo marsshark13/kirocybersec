@@ -87,7 +87,7 @@ function Skeleton({ className }: { className?: string }) {
 
 function KpiSkeleton() {
   return (
-    <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-4 space-y-2">
+    <div className="rounded-xl border border-slate-800 panel-glass p-4 space-y-2">
       <Skeleton className="h-3 w-20" />
       <Skeleton className="h-7 w-12" />
     </div>
@@ -459,8 +459,8 @@ export function MirageDashboard() {
   // ── Loading skeleton ─────────────────────────────────────────────────────────
   if (!initialLoaded) {
     return (
-      <div className="min-h-screen bg-[#060911] text-slate-200 flex flex-col">
-        <header className="border-b border-slate-800/90 bg-[#0B1120]/90 h-14" />
+      <div className="min-h-screen bg-transparent text-slate-200 flex flex-col">
+        <header className="border-b border-slate-800/90 panel-glass h-14" />
         <main className="flex-1 max-w-[1100px] w-full mx-auto px-5 py-5 space-y-5">
           {backendWaking && (
             <div className="rounded-xl border border-amber-500/30 bg-amber-950/20 px-4 py-3 flex items-center gap-3 text-sm animate-fade-in-up">
@@ -470,13 +470,13 @@ export function MirageDashboard() {
               </span>
             </div>
           )}
-          <div className="rounded-xl border border-slate-800 bg-[#0B1120] h-24 animate-pulse" />
+          <div className="rounded-xl border border-slate-800 panel-glass h-24 animate-pulse" />
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
             {Array.from({ length: 4 }).map((_, i) => (
               <KpiSkeleton key={i} />
             ))}
           </div>
-          <div className="rounded-xl border border-slate-800 bg-[#0B1120] h-96 animate-pulse" />
+          <div className="rounded-xl border border-slate-800 panel-glass h-96 animate-pulse" />
         </main>
       </div>
     );
@@ -486,10 +486,10 @@ export function MirageDashboard() {
 
   // ── Render ───────────────────────────────────────────────────────────────────
   return (
-    <div className="min-h-screen bg-[#060911] text-slate-200 flex flex-col">
+    <div className="min-h-screen bg-transparent text-slate-200 flex flex-col">
       {/* ── Header ── */}
-      <header className="border-b border-slate-800/90 bg-[#0B1120]/95 backdrop-blur sticky top-0 z-30">
-        <div className="h-[2px] w-full bg-gradient-to-r from-transparent via-cyan-500/60 to-transparent" />
+      <header className="border-b border-slate-800/90 panel-glass backdrop-blur sticky top-0 z-30">
+        <div className="h-[2px] w-full bg-gradient-to-r from-transparent via-cyan-400/80 via-sky-400/40 to-transparent shadow-[0_0_12px_rgba(34,211,238,0.6)]" />
         <div className="max-w-[1100px] mx-auto px-5 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-cyan-500/20 to-purple-600/20 border border-cyan-400/30 flex items-center justify-center glow-cyan">
@@ -509,7 +509,7 @@ export function MirageDashboard() {
             <span
               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-xs ${
                 sseConnected
-                  ? "bg-emerald-500/10 border-emerald-500/25 text-emerald-300"
+                  ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300 shadow-[0_0_12px_rgba(52,211,153,0.25)]"
                   : "bg-slate-800/70 border-slate-700 text-slate-500"
               }`}
             >
@@ -556,7 +556,7 @@ export function MirageDashboard() {
 
       <main className="flex-1 max-w-[1100px] w-full mx-auto px-5 py-5 space-y-5">
         {/* ── Demo attack launcher ── */}
-        <section className="rounded-xl border border-slate-800/80 bg-gradient-to-r from-[#0B1120] via-[#0d1428] to-[#0e1020] p-4 space-y-3">
+        <section className="rounded-xl border border-slate-800/80 bg-gradient-to-r from-[#071124] via-[#0a1630] to-[#0c1029] p-4 space-y-3">
           <div className="flex flex-wrap items-center gap-3">
             {/* Simulate attack dropdown */}
             <div className="relative">
@@ -566,7 +566,7 @@ export function MirageDashboard() {
                   setScenarioOpen(!scenarioOpen);
                 }}
                 disabled={busyAction !== null}
-                className="inline-flex items-center gap-2 rounded-lg bg-cyan-500/15 border border-cyan-400/40 px-4 py-2 text-sm font-medium text-cyan-200 hover:bg-cyan-500/25 disabled:opacity-40 transition"
+                className="inline-flex items-center gap-2 rounded-lg bg-cyan-500/15 border border-cyan-400/40 px-4 py-2 text-sm font-medium text-cyan-200 hover:bg-cyan-500/25 hover:shadow-glow-cyan disabled:opacity-40 transition"
               >
                 <Play className="w-4 h-4" />
                 {busyAction && busyAction !== "env" && busyAction !== "db_canary"
@@ -575,7 +575,7 @@ export function MirageDashboard() {
                 <ChevronDown className="w-4 h-4" />
               </button>
               {scenarioOpen && (
-                <div className="absolute left-0 top-full mt-2 w-72 sm:w-80 max-w-[calc(100vw-2.5rem)] rounded-xl border border-slate-700 bg-[#0B1120] shadow-2xl z-40 overflow-hidden animate-fade-in-up">
+                <div className="absolute left-0 top-full mt-2 w-72 sm:w-80 max-w-[calc(100vw-2.5rem)] rounded-xl border border-slate-700 panel-glass shadow-2xl z-40 overflow-hidden animate-fade-in-up">
                   {SCENARIOS.map((s) => (
                     <button
                       key={s.id}
@@ -617,7 +617,7 @@ export function MirageDashboard() {
 
         {/* ── KPI cards ── */}
         <section className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-          <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-4 hover:border-slate-700 transition">
+          <div className="rounded-xl border border-slate-800 panel-glass p-4 hover:border-slate-700 transition">
             <div className="flex items-center justify-between text-sm text-slate-500">
               <span>Open attacks</span>
               <AlertTriangle
@@ -640,7 +640,7 @@ export function MirageDashboard() {
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-4 hover:border-slate-700 transition">
+          <div className="rounded-xl border border-slate-800 panel-glass p-4 hover:border-slate-700 transition">
             <div className="flex items-center justify-between text-sm text-slate-500">
               <span>Bait stolen</span>
               <KeyRound
@@ -661,7 +661,7 @@ export function MirageDashboard() {
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-4 hover:border-slate-700 transition">
+          <div className="rounded-xl border border-slate-800 panel-glass p-4 hover:border-slate-700 transition">
             <div className="flex items-center justify-between text-sm text-slate-500">
               <span>False alarms</span>
               <Shield className="w-4 h-4 text-emerald-400" />
@@ -676,7 +676,7 @@ export function MirageDashboard() {
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-4 hover:border-slate-700 transition">
+          <div className="rounded-xl border border-slate-800 panel-glass p-4 hover:border-slate-700 transition">
             <div className="flex items-center justify-between text-sm text-slate-500">
               <span>Fake targets</span>
               <Server className="w-4 h-4 text-cyan-400" />
@@ -706,7 +706,7 @@ export function MirageDashboard() {
               onClick={() => setActiveTab(id)}
               className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition ${
                 activeTab === id
-                  ? "bg-cyan-500/12 text-cyan-300 border border-cyan-400/35"
+                  ? "bg-cyan-500/12 text-cyan-300 border border-cyan-400/40 shadow-glow-cyan"
                   : "text-slate-500 hover:text-slate-200 hover:bg-slate-900/60 border border-transparent"
               }`}
             >
@@ -736,7 +736,7 @@ export function MirageDashboard() {
               {/* Attack list */}
               <div className="lg:col-span-5 space-y-2.5 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto lg:pr-1">
                 {incidents.length === 0 ? (
-                  <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-10 text-center space-y-3">
+                  <div className="rounded-xl border border-slate-800 panel-glass p-10 text-center space-y-3">
                     <div className="w-12 h-12 mx-auto rounded-full bg-slate-800/60 border border-slate-700 flex items-center justify-center">
                       <Shield className="w-6 h-6 text-slate-600" />
                     </div>
@@ -754,8 +754,8 @@ export function MirageDashboard() {
                       onClick={() => setSelectedIncidentId(inc.id)}
                       className={`w-full text-left rounded-xl border p-4 space-y-2.5 transition ${
                         selectedIncidentId === inc.id
-                          ? "border-cyan-400/50 bg-cyan-950/15"
-                          : "border-slate-800 bg-[#0B1120] hover:border-slate-700 hover:bg-slate-900/40"
+                          ? "border-cyan-400/60 bg-cyan-950/15 shadow-glow-cyan"
+                          : "border-slate-800 panel-glass hover:border-slate-700 hover:bg-slate-900/40"
                       }`}
                     >
                       <div className="flex items-center justify-between">
@@ -786,7 +786,7 @@ export function MirageDashboard() {
                     />
                   </ErrorBoundary>
                 ) : (
-                  <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-10 text-center text-sm text-slate-500">
+                  <div className="rounded-xl border border-slate-800 panel-glass p-10 text-center text-sm text-slate-500">
                     {incidents.length > 0
                       ? "Pick an attack on the left to see the full story."
                       : "Attack details will appear here."}
@@ -799,7 +799,7 @@ export function MirageDashboard() {
 
         {/* ── Tab: Attack Map ── */}
         {activeTab === "map" && (
-          <section className="rounded-xl border border-slate-800 bg-[#0B1120] p-5 space-y-4 animate-fade-in-up">
+          <section className="rounded-xl border border-slate-800 panel-glass p-5 space-y-4 animate-fade-in-up">
             <div>
               <h2 className="text-base font-semibold text-slate-100">
                 Attack Map
@@ -819,7 +819,7 @@ export function MirageDashboard() {
         {activeTab === "targets" && (
           <div className="space-y-5 animate-fade-in-up">
             {/* Fake targets */}
-            <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-5 space-y-3">
+            <div className="rounded-xl border border-slate-800 panel-glass p-5 space-y-3">
               <div>
                 <h2 className="text-base font-semibold text-slate-100">
                   Fake Targets
@@ -833,7 +833,7 @@ export function MirageDashboard() {
                 {assets.map((asset) => (
                   <div
                     key={asset.id}
-                    className="rounded-lg border border-slate-800 bg-[#060911] p-4 space-y-2"
+                    className="rounded-lg border border-slate-800 bg-[#030712]/70 p-4 space-y-2"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-semibold text-slate-100 text-sm">
@@ -871,7 +871,7 @@ export function MirageDashboard() {
                       bait(s) planted
                     </div>
                     <Disclosure title="Show technical details">
-                      <pre className="rounded bg-[#0B1120] border border-slate-800/70 p-2.5 text-[11px] font-mono text-slate-400 overflow-x-auto">
+                      <pre className="rounded panel-glass border border-slate-800/70 p-2.5 text-[11px] font-mono text-slate-400 overflow-x-auto">
                         {JSON.stringify(asset.deception_profile, null, 2)}
                       </pre>
                     </Disclosure>
@@ -884,7 +884,7 @@ export function MirageDashboard() {
                 <div className="grid md:grid-cols-2 gap-4">
                   <form
                     onSubmit={handleCreateAsset}
-                    className="rounded-xl border border-slate-800 bg-[#060911] p-4 space-y-3"
+                    className="rounded-xl border border-slate-800 bg-[#030712]/70 p-4 space-y-3"
                   >
                     <h3 className="text-sm font-semibold text-slate-300">
                       Add a fake target
@@ -894,20 +894,20 @@ export function MirageDashboard() {
                         value={newAssetName}
                         onChange={(e) => setNewAssetName(e.target.value)}
                         placeholder="Name (e.g. HR Payroll API)"
-                        className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-slate-200 placeholder-slate-600 focus:border-cyan-500/60 focus:outline-none transition"
+                        className="w-full rounded-lg border border-slate-700 panel-glass px-3 py-2 text-slate-200 placeholder-slate-600 focus:border-cyan-500/60 focus:outline-none transition"
                         required
                       />
                       <input
                         value={newAssetSlug}
                         onChange={(e) => setNewAssetSlug(e.target.value)}
                         placeholder="Short code (e.g. hr-payroll)"
-                        className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 font-mono text-slate-200 placeholder-slate-600 focus:border-cyan-500/60 focus:outline-none transition"
+                        className="w-full rounded-lg border border-slate-700 panel-glass px-3 py-2 font-mono text-slate-200 placeholder-slate-600 focus:border-cyan-500/60 focus:outline-none transition"
                         required
                       />
                       <select
                         value={newAssetType}
                         onChange={(e) => setNewAssetType(e.target.value)}
-                        className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-slate-200 focus:border-cyan-500/60 focus:outline-none transition"
+                        className="w-full rounded-lg border border-slate-700 panel-glass px-3 py-2 text-slate-200 focus:border-cyan-500/60 focus:outline-none transition"
                       >
                         <option value="api">Fake API</option>
                         <option value="database">Fake database</option>
@@ -925,7 +925,7 @@ export function MirageDashboard() {
 
                   <form
                     onSubmit={handleDeployCanary}
-                    className="rounded-xl border border-slate-800 bg-[#060911] p-4 space-y-3"
+                    className="rounded-xl border border-slate-800 bg-[#030712]/70 p-4 space-y-3"
                   >
                     <h3 className="text-sm font-semibold text-slate-300">
                       Plant a bait password
@@ -935,20 +935,20 @@ export function MirageDashboard() {
                         value={newCanaryLabel}
                         onChange={(e) => setNewCanaryLabel(e.target.value)}
                         placeholder="Label (e.g. CI/CD Deploy Token)"
-                        className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-slate-200 placeholder-slate-600 focus:border-cyan-500/60 focus:outline-none transition"
+                        className="w-full rounded-lg border border-slate-700 panel-glass px-3 py-2 text-slate-200 placeholder-slate-600 focus:border-cyan-500/60 focus:outline-none transition"
                         required
                       />
                       <input
                         value={newCanaryLocation}
                         onChange={(e) => setNewCanaryLocation(e.target.value)}
                         placeholder="Where to hide it (path)"
-                        className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 font-mono text-slate-200 placeholder-slate-600 focus:border-cyan-500/60 focus:outline-none transition"
+                        className="w-full rounded-lg border border-slate-700 panel-glass px-3 py-2 font-mono text-slate-200 placeholder-slate-600 focus:border-cyan-500/60 focus:outline-none transition"
                         required
                       />
                       <select
                         value={newCanaryType}
                         onChange={(e) => setNewCanaryType(e.target.value)}
-                        className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-slate-200 focus:border-cyan-500/60 focus:outline-none transition"
+                        className="w-full rounded-lg border border-slate-700 panel-glass px-3 py-2 text-slate-200 focus:border-cyan-500/60 focus:outline-none transition"
                       >
                         <option value="api_key">Fake API key</option>
                         <option value="db_credential">Fake database password</option>
@@ -976,7 +976,7 @@ export function MirageDashboard() {
             </div>
 
             {/* Trap changes */}
-            <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-5 space-y-3">
+            <div className="rounded-xl border border-slate-800 panel-glass p-5 space-y-3">
               <div>
                 <h2 className="text-base font-semibold text-slate-100">
                   Automatic Trap Changes
@@ -1021,7 +1021,7 @@ export function MirageDashboard() {
                   {adaptations.map((ad) => (
                     <div
                       key={ad.id}
-                      className="rounded-lg border border-slate-800 bg-[#060911] p-4 space-y-2"
+                      className="rounded-lg border border-slate-800 bg-[#030712]/70 p-4 space-y-2"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-sm font-semibold text-purple-300">
@@ -1036,7 +1036,7 @@ export function MirageDashboard() {
                       </p>
                       <Disclosure title="Show what changed">
                         <div className="grid sm:grid-cols-2 gap-2.5 font-mono text-[11px]">
-                          <div className="rounded bg-[#0B1120] border border-slate-800 p-2 overflow-x-auto">
+                          <div className="rounded panel-glass border border-slate-800 p-2 overflow-x-auto">
                             <div className="text-slate-600 mb-1 uppercase tracking-wider">
                               Before
                             </div>
@@ -1044,7 +1044,7 @@ export function MirageDashboard() {
                               {JSON.stringify(ad.previous_config, null, 2)}
                             </pre>
                           </div>
-                          <div className="rounded bg-[#0B1120] border border-purple-900/35 p-2 overflow-x-auto">
+                          <div className="rounded panel-glass border border-purple-900/35 p-2 overflow-x-auto">
                             <div className="text-purple-400 mb-1 uppercase tracking-wider">
                               After
                             </div>
@@ -1068,7 +1068,7 @@ export function MirageDashboard() {
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
           <form
             onSubmit={handleOperatorLogin}
-            className="w-full max-w-sm rounded-xl border border-slate-700/80 bg-[#0B1120] p-6 space-y-4 shadow-2xl animate-fade-in-up"
+            className="w-full max-w-sm rounded-xl border border-slate-700/80 panel-glass p-6 space-y-4 shadow-2xl animate-fade-in-up"
           >
             <div className="flex items-center justify-between">
               <h3 className="text-base font-semibold text-slate-100">
@@ -1094,7 +1094,7 @@ export function MirageDashboard() {
                 value={loginUser}
                 onChange={(e) => setLoginUser(e.target.value)}
                 placeholder="Username"
-                className="w-full rounded-lg border border-slate-700 bg-[#060911] px-3 py-2 text-sm text-slate-200 placeholder-slate-600 focus:border-cyan-500/60 focus:outline-none transition"
+                className="w-full rounded-lg border border-slate-700 bg-[#030712]/70 px-3 py-2 text-sm text-slate-200 placeholder-slate-600 focus:border-cyan-500/60 focus:outline-none transition"
                 autoComplete="username"
               />
               <input
@@ -1102,7 +1102,7 @@ export function MirageDashboard() {
                 value={loginPass}
                 onChange={(e) => setLoginPass(e.target.value)}
                 placeholder="Password"
-                className="w-full rounded-lg border border-slate-700 bg-[#060911] px-3 py-2 text-sm text-slate-200 placeholder-slate-600 focus:border-cyan-500/60 focus:outline-none transition"
+                className="w-full rounded-lg border border-slate-700 bg-[#030712]/70 px-3 py-2 text-sm text-slate-200 placeholder-slate-600 focus:border-cyan-500/60 focus:outline-none transition"
                 autoComplete="current-password"
               />
             </div>

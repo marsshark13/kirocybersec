@@ -138,7 +138,7 @@ export function IncidentDrawer({
         {[96, 64, 80].map((h, i) => (
           <div
             key={i}
-            className={`rounded-xl border border-slate-800 bg-[#0B1120] animate-pulse`}
+            className={`rounded-xl border border-slate-800 panel-glass animate-pulse`}
             style={{ height: `${h * 2}px` }}
           />
         ))}
@@ -148,7 +148,7 @@ export function IncidentDrawer({
 
   if (!detail) {
     return (
-      <div className="rounded-xl border border-red-900/50 bg-[#0B1120] p-6 text-sm text-red-400">
+      <div className="rounded-xl border border-red-900/50 panel-glass p-6 text-sm text-red-400">
         {error || "Incident unavailable"}
       </div>
     );
@@ -173,7 +173,7 @@ export function IncidentDrawer({
       )}
 
       {/* Header */}
-      <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-5 space-y-4">
+      <div className="rounded-xl border border-slate-800 panel-glass p-5 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2.5">
@@ -196,7 +196,7 @@ export function IncidentDrawer({
             <select
               value={incident.status}
               onChange={(e) => handleStatusChange(e.target.value)}
-              className="rounded-lg border border-slate-700 bg-[#060911] px-3 py-1.5 text-sm text-slate-200 focus:border-cyan-500/60 focus:outline-none transition"
+              className="rounded-lg border border-slate-700 bg-[#030712]/70 px-3 py-1.5 text-sm text-slate-200 focus:border-cyan-500/60 focus:outline-none transition"
             >
               {Object.entries(statusLabels).map(([value, label]) => (
                 <option key={value} value={value}>
@@ -217,7 +217,7 @@ export function IncidentDrawer({
       </div>
 
       {/* Attack story */}
-      <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-5 space-y-4">
+      <div className="rounded-xl border border-slate-800 panel-glass p-5 space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-base font-semibold text-slate-100">
             <Activity className="w-4 h-4 text-purple-400" />
@@ -232,7 +232,7 @@ export function IncidentDrawer({
           {chapters.map((ch) => (
             <div
               key={ch.event_id}
-              className="rounded-lg border border-slate-800/90 bg-[#060911] p-4 space-y-2.5"
+              className="rounded-lg border border-slate-800/90 bg-[#030712]/70 p-4 space-y-2.5"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
@@ -270,7 +270,7 @@ export function IncidentDrawer({
 
       {/* Attack map for this incident */}
       {graph && (
-        <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-5 space-y-3">
+        <div className="rounded-xl border border-slate-800 panel-glass p-5 space-y-3">
           <div className="flex items-center gap-2 text-base font-semibold text-slate-100">
             <GitBranch className="w-4 h-4 text-cyan-400" />
             Their path through the fake systems
@@ -281,7 +281,7 @@ export function IncidentDrawer({
 
       {/* AI investigation + recommendations */}
       <div className="grid lg:grid-cols-2 gap-5">
-        <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-5 space-y-3">
+        <div className="rounded-xl border border-slate-800 panel-glass p-5 space-y-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-base font-semibold text-slate-100">
               <FileSearch className="w-4 h-4 text-cyan-400" />
@@ -337,7 +337,7 @@ export function IncidentDrawer({
                   {latestInv.tool_calls_log.map((tc, i) => (
                     <span
                       key={i}
-                      className="font-mono text-[10px] px-2 py-0.5 rounded bg-[#060911] border border-slate-800 text-cyan-300"
+                      className="font-mono text-[10px] px-2 py-0.5 rounded bg-[#030712]/70 border border-slate-800 text-cyan-300"
                     >
                       {tc.tool}() → {tc.result_count}
                     </span>
@@ -349,7 +349,7 @@ export function IncidentDrawer({
         </div>
 
         {/* Recommendations */}
-        <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-5 space-y-3">
+        <div className="rounded-xl border border-slate-800 panel-glass p-5 space-y-3">
           <div className="flex items-center gap-2 text-base font-semibold text-slate-100">
             <ShieldAlert className="w-4 h-4 text-purple-400" />
             Suggested next moves
@@ -364,7 +364,7 @@ export function IncidentDrawer({
               {recommendations.map((rec) => (
                 <div
                   key={rec.id}
-                  className="rounded-lg border border-slate-800 bg-[#060911] p-3.5 text-sm space-y-2"
+                  className="rounded-lg border border-slate-800 bg-[#030712]/70 p-3.5 text-sm space-y-2"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="font-medium text-slate-200">{rec.title}</div>

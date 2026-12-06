@@ -6,15 +6,41 @@
 
 :root {
   color-scheme: dark;
+  /* Cosmic theme tokens */
+  --mirage-void: #030712;
+  --mirage-abyss: #071124;
+  --mirage-glass: rgba(10, 20, 42, 0.72);
+  --mirage-cyan: #22d3ee;
+  --mirage-sky: #38bdf8;
+  --mirage-indigo: #818cf8;
+  --mirage-violet: #a855f7;
+  --mirage-glass-border: rgba(34, 211, 238, 0.2);
 }
 
 body {
-  background-color: #060911;
+  background-color: var(--mirage-void);
+  /* Layered: cosmic aura lighting over the base void */
+  background-image:
+    radial-gradient(1200px 600px at 15% -10%, rgba(34, 211, 238, 0.10), transparent 60%),
+    radial-gradient(1000px 550px at 85% 0%, rgba(99, 102, 241, 0.12), transparent 55%),
+    radial-gradient(900px 500px at 50% 110%, rgba(168, 85, 247, 0.08), transparent 60%);
+  background-attachment: fixed;
   color: #e2e8f0;
   font-family: Inter, system-ui, -apple-system, sans-serif;
-  /* subtle dot-grid texture */
-  background-image: radial-gradient(circle, #1e293b22 1px, transparent 1px);
-  background-size: 28px 28px;
+  /* faint bioluminescent particle grid on top of the aura */
+  background-image:
+    radial-gradient(circle, rgba(56, 189, 248, 0.10) 1px, transparent 1px),
+    radial-gradient(1200px 600px at 15% -10%, rgba(34, 211, 238, 0.10), transparent 60%),
+    radial-gradient(1000px 550px at 85% 0%, rgba(99, 102, 241, 0.12), transparent 55%),
+    radial-gradient(900px 500px at 50% 110%, rgba(168, 85, 247, 0.08), transparent 60%);
+  background-size: 28px 28px, cover, cover, cover;
+}
+
+/* Reusable glass panel surface */
+.panel-glass {
+  background: var(--mirage-glass);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--mirage-glass-border);
 }
 
 /* mono stack used by font-mono */
@@ -22,25 +48,34 @@ body {
   font-family: "JetBrains Mono", ui-monospace, "Cascadia Code", "Fira Code", monospace;
 }
 
-/* ── ReactFlow overrides ───────────────────────────── */
+/* ── ReactFlow cosmic overrides ───────────────────── */
 .react-flow__node {
   font-family: Inter, system-ui, sans-serif;
 }
 
+.react-flow__controls {
+  box-shadow: 0 0 18px rgba(34, 211, 238, 0.15) !important;
+}
+
 .react-flow__controls button {
-  background-color: #0f172a !important;
+  background-color: rgba(10, 20, 42, 0.85) !important;
   color: #94a3b8 !important;
-  border-bottom: 1px solid #1e293b !important;
-  transition: background-color 0.15s;
+  border-bottom: 1px solid rgba(34, 211, 238, 0.15) !important;
+  transition: background-color 0.15s, color 0.15s;
 }
 
 .react-flow__controls button:hover {
-  background-color: #1e293b !important;
-  color: #e2e8f0 !important;
+  background-color: rgba(30, 41, 69, 0.9) !important;
+  color: #a5f3fc !important;
 }
 
 .react-flow__edge-path {
   transition: stroke 0.2s;
+  filter: drop-shadow(0 0 4px currentColor);
+}
+
+.react-flow__attribution {
+  display: none;
 }
 
 /* ── Custom scrollbar ─────────────────────────────── */
@@ -54,18 +89,18 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #1e293b;
+  background: rgba(56, 189, 248, 0.25);
   border-radius: 99px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #334155;
+  background: rgba(56, 189, 248, 0.45);
 }
 
 /* ── Glow animations ─────────────────────────────── */
 @keyframes glow-pulse {
-  0%, 100% { box-shadow: 0 0 8px #22d3ee44; }
-  50%       { box-shadow: 0 0 18px #22d3ee88; }
+  0%, 100% { box-shadow: 0 0 8px rgba(34, 211, 238, 0.30); }
+  50%      { box-shadow: 0 0 22px rgba(34, 211, 238, 0.60); }
 }
 
 .glow-cyan {
@@ -74,7 +109,7 @@ body {
 
 @keyframes badge-critical {
   0%, 100% { opacity: 1; }
-  50%       { opacity: 0.65; }
+  50%      { opacity: 0.65; }
 }
 
 .badge-critical-pulse {
@@ -94,7 +129,7 @@ body {
 /* ── Live stream dot ─────────────────────────────── */
 @keyframes live-dot {
   0%, 100% { transform: scale(1);   opacity: 1; }
-  50%       { transform: scale(1.4); opacity: 0.7; }
+  50%      { transform: scale(1.4); opacity: 0.7; }
 }
 
 .live-dot {

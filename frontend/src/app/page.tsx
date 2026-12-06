@@ -13,9 +13,9 @@ const MirageDashboard = dynamic(
 
 function LoadingShell() {
   return (
-    <div className="min-h-screen bg-[#060911] text-slate-200 flex flex-col">
+    <div className="min-h-screen bg-[#030712]/70 text-slate-200 flex flex-col">
       {/* Header skeleton */}
-      <header className="border-b border-slate-800/90 bg-[#0B1120]/95">
+      <header className="border-b border-slate-800/90 panel-glass">
         <div className="h-[2px] w-full bg-gradient-to-r from-transparent via-cyan-500/40 to-transparent" />
         <div className="max-w-[1100px] mx-auto px-5 py-3 flex items-center gap-3.5">
           <div className="w-9 h-9 rounded-lg bg-cyan-500/10 border border-cyan-400/20 flex items-center justify-center">
@@ -29,15 +29,15 @@ function LoadingShell() {
       </header>
       {/* Body skeleton */}
       <main className="flex-1 max-w-[1100px] w-full mx-auto px-5 py-5 space-y-5">
-        <div className="rounded-xl border border-slate-800 bg-[#0B1120] h-24 animate-pulse" />
+        <div className="rounded-xl border border-slate-800 panel-glass h-24 animate-pulse" />
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
           {Array.from({ length: 5 }).map((_, i) => (
-            <div key={i} className="rounded-xl border border-slate-800 bg-[#0B1120] h-20 animate-pulse" />
+            <div key={i} className="rounded-xl border border-slate-800 panel-glass h-20 animate-pulse" />
           ))}
         </div>
         <div className="grid lg:grid-cols-12 gap-5">
-          <div className="lg:col-span-5 rounded-xl border border-slate-800 bg-[#0B1120] h-96 animate-pulse" />
-          <div className="lg:col-span-7 rounded-xl border border-slate-800 bg-[#0B1120] h-96 animate-pulse" />
+          <div className="lg:col-span-5 rounded-xl border border-slate-800 panel-glass h-96 animate-pulse" />
+          <div className="lg:col-span-7 rounded-xl border border-slate-800 panel-glass h-96 animate-pulse" />
         </div>
       </main>
     </div>

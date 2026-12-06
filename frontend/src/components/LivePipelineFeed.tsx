@@ -39,7 +39,7 @@ function StageChip({
     purple: "border-purple-500/40 bg-purple-950/20 text-purple-300",
     emerald: "border-emerald-500/40 bg-emerald-950/20 text-emerald-300",
   } as const;
-  const dim = "border-slate-800 bg-[#0B1120] text-slate-500";
+  const dim = "border-slate-800 panel-glass text-slate-500";
   const icons = { cyan: Eye, purple: GitBranch, emerald: Shield } as const;
   const Icon = icons[accent];
 
@@ -72,7 +72,7 @@ export function LivePipelineFeed({
   live: boolean;
 }) {
   return (
-    <section className="rounded-xl border border-slate-800 bg-[#0B1120] p-4 space-y-3">
+    <section className="rounded-xl border border-slate-800 panel-glass p-4 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Waves
@@ -107,7 +107,7 @@ export function LivePipelineFeed({
               className={`rounded-lg border px-3.5 py-3 space-y-2.5 transition-all duration-500 ${
                 i === 0
                   ? "border-cyan-500/50 bg-cyan-950/10"
-                  : "border-slate-800/80 bg-[#060911] opacity-75"
+                  : "border-slate-800/80 bg-[#030712]/70 opacity-75"
               }`}
             >
               {/* Event header */}

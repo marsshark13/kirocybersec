@@ -49,45 +49,45 @@ const NODE_KINDS: Record<
   { bg: string; border: string; badge: string; glow: string; icon: string }
 > = {
   actor: {
-    bg: "#171126",
+    bg: "rgba(23, 17, 48, 0.88)",
     border: "#a855f7",
     badge: "ATTACKER",
-    glow: "#a855f722",
+    glow: "rgba(168, 85, 247, 0.28)",
     icon: "👤",
   },
   asset: {
-    bg: "#091829",
+    bg: "rgba(9, 24, 41, 0.88)",
     border: "#22d3ee",
     badge: "FAKE TARGET",
-    glow: "#22d3ee22",
+    glow: "rgba(34, 211, 238, 0.28)",
     icon: "🎣",
   },
   canary: {
-    bg: "#271316",
+    bg: "rgba(39, 19, 22, 0.88)",
     border: "#f43f5e",
     badge: "BAIT PASSWORD",
-    glow: "#f43f5e22",
+    glow: "rgba(244, 63, 94, 0.28)",
     icon: "🔑",
   },
   objective: {
-    bg: "#1e1633",
+    bg: "rgba(30, 22, 51, 0.88)",
     border: "#8b5cf6",
     badge: "THEIR GOAL",
-    glow: "#8b5cf622",
+    glow: "rgba(129, 140, 248, 0.30)",
     icon: "🎯",
   },
   event: {
-    bg: "#0f172a",
+    bg: "rgba(15, 23, 42, 0.88)",
     border: "#38bdf8",
     badge: "ACTION",
-    glow: "#38bdf822",
+    glow: "rgba(56, 189, 248, 0.25)",
     icon: "⚡",
   },
   session: {
-    bg: "#0f172a",
+    bg: "rgba(15, 23, 42, 0.88)",
     border: "#64748b",
     badge: "VISIT",
-    glow: "#64748b22",
+    glow: "rgba(100, 116, 139, 0.25)",
     icon: "👣",
   },
 };
@@ -184,6 +184,7 @@ export function BehaviouralGraph({ graph }: { graph: BehaviouralGraphData }) {
             border: `1.5px solid ${style.border}`,
             borderRadius: "12px",
             padding: "12px 16px",
+            backdropFilter: "blur(8px)",
             width: 250,
             boxShadow: `0 0 20px ${style.glow}`,
           },
@@ -248,7 +249,7 @@ export function BehaviouralGraph({ graph }: { graph: BehaviouralGraphData }) {
 
   if (nodes.length === 0) {
     return (
-      <div className="h-[440px] w-full rounded-xl border border-slate-800 bg-[#060911] flex flex-col items-center justify-center gap-4 text-center p-8">
+      <div className="h-[440px] w-full rounded-xl border border-slate-800 bg-[#030712]/70 flex flex-col items-center justify-center gap-4 text-center p-8">
         <div className="w-14 h-14 rounded-full bg-slate-800/60 border border-slate-700 flex items-center justify-center">
           <GitBranch className="w-6 h-6 text-slate-500" />
         </div>
@@ -268,7 +269,7 @@ export function BehaviouralGraph({ graph }: { graph: BehaviouralGraphData }) {
   return (
     <div className="space-y-3">
       {/* Legend */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-[#0B1120] border border-slate-800/90 rounded-lg px-4 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-3 panel-glass border border-cyan-400/20 rounded-lg px-4 py-2.5">
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
           <span className="flex items-center gap-2">
             <span className="inline-block w-6 h-[3px] rounded bg-cyan-400" />
@@ -291,7 +292,7 @@ export function BehaviouralGraph({ graph }: { graph: BehaviouralGraphData }) {
       </div>
 
       {/* Graph canvas */}
-      <div className="h-[480px] w-full rounded-xl border border-slate-800 bg-[#060911] overflow-hidden">
+      <div className="h-[480px] w-full rounded-xl border border-cyan-400/20 panel-glass overflow-hidden shadow-glow-soft">
         <ReactFlow
           nodes={nodes}
           edges={edges}
@@ -306,7 +307,7 @@ export function BehaviouralGraph({ graph }: { graph: BehaviouralGraphData }) {
           }}
           onPaneClick={() => setSelectedEdge(null)}
         >
-          <Background color="#1e293b" gap={24} size={1} />
+          <Background color="rgba(56, 189, 248, 0.16)" gap={26} size={1.2} />
           <Controls
             showInteractive={false}
             style={{
@@ -321,7 +322,7 @@ export function BehaviouralGraph({ graph }: { graph: BehaviouralGraphData }) {
 
       {/* Edge detail panel */}
       {selectedEdge && (
-        <div className="rounded-lg border border-slate-700 bg-[#0B1120] p-4 space-y-2">
+        <div className="rounded-lg border border-cyan-400/25 panel-glass p-4 space-y-2 shadow-glow-soft">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <span
