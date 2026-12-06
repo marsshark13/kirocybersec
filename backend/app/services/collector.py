@@ -112,13 +112,27 @@ def ingest_security_event(db: Session, payload: EventIngestRequest) -> dict:
         "security_event",
         {
             "event_id": sec_event.id,
+            "timestamp": sec_event.timestamp.isoformat(),
+            "source_ip": sec_event.source_ip,
+            "action": sec_event.action,
+            "target_resource": sec_event.target_resource,
             "severity": sec_event.severity,
             "risk_score": sec_event.risk_score,
-            "action": sec_event.action,
-            "source_ip": sec_event.source_ip,
+            "telemetry_origin": sec_event.telemetry_origin,
+            "protocol": sec_event.protocol,
+            # SPOT — deterministic detection outcome
+            "matched_rules": [r.get("rule_id") for r in (sec_event.matched_rules or []) if r.get("rule_id")],
+            # UNDERSTAND — behavioural correlation outcome
             "incident_id": incident.id if incident else None,
+            "incident_title": incident.title if incident else None,
+            "incident_severity": incident.severity if incident else None,
+            "incident_risk_score": incident.risk_score if incident else None,
+            "incident_objective": incident.suspected_objective if incident else None,
             "canary_triggered": canary is not None,
+            "canary_label": canary.label if canary else None,
+            # RESPOND — adaptive deception outcome
             "adaptations_count": len(adaptations),
+            "adaptation_actions": [a.action_taken for a in adaptations],
         },
     )
 

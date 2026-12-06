@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -10,36 +12,91 @@ body {
   background-color: #060911;
   color: #e2e8f0;
   font-family: Inter, system-ui, -apple-system, sans-serif;
+  /* subtle dot-grid texture */
+  background-image: radial-gradient(circle, #1e293b22 1px, transparent 1px);
+  background-size: 28px 28px;
 }
 
+/* mono stack used by font-mono */
+.font-mono, [class*="font-mono"] {
+  font-family: "JetBrains Mono", ui-monospace, "Cascadia Code", "Fira Code", monospace;
+}
+
+/* ── ReactFlow overrides ───────────────────────────── */
 .react-flow__node {
   font-family: Inter, system-ui, sans-serif;
 }
 
 .react-flow__controls button {
   background-color: #0f172a !important;
-  color: #cbd5e1 !important;
+  color: #94a3b8 !important;
   border-bottom: 1px solid #1e293b !important;
+  transition: background-color 0.15s;
 }
 
 .react-flow__controls button:hover {
   background-color: #1e293b !important;
+  color: #e2e8f0 !important;
 }
 
+.react-flow__edge-path {
+  transition: stroke 0.2s;
+}
+
+/* ── Custom scrollbar ─────────────────────────────── */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #060911;
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
   background: #1e293b;
-  border-radius: 3px;
+  border-radius: 99px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
   background: #334155;
+}
+
+/* ── Glow animations ─────────────────────────────── */
+@keyframes glow-pulse {
+  0%, 100% { box-shadow: 0 0 8px #22d3ee44; }
+  50%       { box-shadow: 0 0 18px #22d3ee88; }
+}
+
+.glow-cyan {
+  animation: glow-pulse 2.5s ease-in-out infinite;
+}
+
+@keyframes badge-critical {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.65; }
+}
+
+.badge-critical-pulse {
+  animation: badge-critical 1.4s ease-in-out infinite;
+}
+
+/* ── Fade-in utility ─────────────────────────────── */
+@keyframes fade-in-up {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.animate-fade-in-up {
+  animation: fade-in-up 0.25s ease-out both;
+}
+
+/* ── Live stream dot ─────────────────────────────── */
+@keyframes live-dot {
+  0%, 100% { transform: scale(1);   opacity: 1; }
+  50%       { transform: scale(1.4); opacity: 0.7; }
+}
+
+.live-dot {
+  animation: live-dot 1.1s ease-in-out infinite;
 }

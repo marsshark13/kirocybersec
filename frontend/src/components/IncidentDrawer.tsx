@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { api } from "@/lib/api";
+import { relativeTime } from "@/lib/time";
 import type { BehaviouralGraph as BehaviouralGraphData, IncidentDetail } from "@/lib/types";
 import { BehaviouralGraph } from "./BehaviouralGraph";
 import { SeverityBadge } from "./SeverityBadge";
@@ -93,8 +94,14 @@ export function IncidentDrawer({
 
   if (loading) {
     return (
-      <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-6 text-sm text-slate-400">
-        Loading incident telemetry, attack story & graph...
+      <div className="space-y-4">
+        {[96, 64, 80].map((h, i) => (
+          <div
+            key={i}
+            className={`rounded-xl border border-slate-800 bg-[#0B1120] animate-pulse`}
+            style={{ height: `${h * 2}px` }}
+          />
+        ))}
       </div>
     );
   }
@@ -127,53 +134,53 @@ export function IncidentDrawer({
               <SeverityBadge severity={incident.severity} />
               <span className="font-mono text-xs text-cyan-400">RISK {incident.risk_score}/100</span>
               <span className="font-mono text-xs text-purple-300">
-                CONFIDENCE {Math.round(incident.confidence * 100)}%
+                CONF {Math.round(incident.confidence * 100)}%
               </span>
-              <span className="font-mono text-[11px] text-slate-500">ID: {incident.id.slice(0, 8)}</span>
+              <span className="font-mono text-[11px] text-slate-600">#{incident.id.slice(0, 8)}</span>
             </div>
-            <h2 className="text-lg font-semibold text-slate-100">{incident.title}</h2>
-            <p className="text-xs text-slate-400">{incident.summary}</p>
+            <h2 className="text-lg font-semibold text-slate-100 leading-snug">{incident.title}</h2>
+            <p className="text-xs text-slate-400 leading-relaxed">{incident.summary}</p>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2.5 shrink-0">
             <select
               value={incident.status}
               onChange={(e) => handleStatusChange(e.target.value)}
-              className="rounded-lg border border-slate-700 bg-[#060911] px-3 py-1.5 text-xs font-mono text-slate-200 focus:border-cyan-500 focus:outline-none"
+              className="rounded-lg border border-slate-700 bg-[#060911] px-3 py-1.5 text-xs font-mono text-slate-200 focus:border-cyan-500/60 focus:outline-none transition"
             >
-              <option value="open">status: open</option>
-              <option value="investigating">status: investigating</option>
-              <option value="contained">status: contained</option>
-              <option value="closed">status: closed</option>
+              <option value="open">open</option>
+              <option value="investigating">investigating</option>
+              <option value="contained">contained</option>
+              <option value="closed">closed</option>
             </select>
             <button
               onClick={handleInvestigate}
               disabled={investigating}
-              className="inline-flex items-center gap-2 rounded-lg bg-cyan-500/15 border border-cyan-400/40 px-3.5 py-1.5 text-xs font-medium text-cyan-300 hover:bg-cyan-500/25 disabled:opacity-50 transition"
+              className="inline-flex items-center gap-2 rounded-lg bg-cyan-500/15 border border-cyan-400/35 px-3.5 py-1.5 text-xs font-medium text-cyan-300 hover:bg-cyan-500/25 disabled:opacity-50 transition"
             >
               <Bot className="w-3.5 h-3.5" />
-              {investigating ? "Investigating..." : "Run AI Investigation"}
+              {investigating ? "Investigating…" : "AI Investigation"}
             </button>
           </div>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-slate-800/80 text-xs">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-slate-800/70 text-xs">
           <div>
-            <div className="text-slate-500 font-mono text-[10px] uppercase">Primary Actor IP</div>
+            <div className="text-slate-600 font-mono text-[10px] uppercase tracking-wider">Actor IP</div>
             <div className="font-mono text-slate-200 mt-0.5">{incident.primary_actor_ip}</div>
           </div>
           <div>
-            <div className="text-slate-500 font-mono text-[10px] uppercase">Suspected Objective</div>
+            <div className="text-slate-600 font-mono text-[10px] uppercase tracking-wider">Objective</div>
             <div className="text-purple-300 font-medium mt-0.5">
               {incident.suspected_objective.replace(/_/g, " ")}
             </div>
           </div>
           <div>
-            <div className="text-slate-500 font-mono text-[10px] uppercase">Linked Events</div>
+            <div className="text-slate-600 font-mono text-[10px] uppercase tracking-wider">Events</div>
             <div className="font-mono text-slate-200 mt-0.5">{events.length}</div>
           </div>
           <div>
-            <div className="text-slate-500 font-mono text-[10px] uppercase">Deception Adaptations</div>
+            <div className="text-slate-600 font-mono text-[10px] uppercase tracking-wider">Adaptations</div>
             <div className="font-mono text-cyan-300 mt-0.5">{adaptations.length}</div>
           </div>
         </div>
@@ -195,9 +202,9 @@ export function IncidentDrawer({
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-sm font-semibold text-slate-100">
             <Activity className="w-4 h-4 text-purple-400" />
-            Attack Story Reconstruction ({chapters.length} Chronological Steps)
+            Attack Story ({chapters.length} steps)
           </div>
-          <span className="text-[11px] font-mono text-slate-500">Observed Telemetry vs. Inferred Intent</span>
+          <span className="text-[11px] font-mono text-slate-600">Observed telemetry vs. inferred intent</span>
         </div>
 
         <div className="space-y-3">
@@ -218,18 +225,18 @@ export function IncidentDrawer({
                   </span>
                 </div>
                 <span className="font-mono text-[11px] text-slate-500">
-                  {new Date(ch.timestamp).toLocaleTimeString()} · ev:{ch.event_id.slice(0, 8)}
+                  {relativeTime(ch.timestamp)} · ev:{ch.event_id.slice(0, 8)}
                 </span>
               </div>
 
               <div className="grid md:grid-cols-2 gap-3 text-xs">
-                <div className="rounded bg-cyan-950/20 border border-cyan-900/40 p-2.5">
-                  <div className="font-mono text-[10px] uppercase text-cyan-400 mb-1">Observed Evidence</div>
+                <div className="rounded bg-cyan-950/15 border border-cyan-900/35 p-2.5">
+                  <div className="font-mono text-[10px] uppercase tracking-wider text-cyan-400 mb-1">Observed Evidence</div>
                   <p className="text-slate-300 leading-relaxed">{ch.observation}</p>
                 </div>
-                <div className="rounded bg-purple-950/20 border border-purple-900/40 p-2.5">
-                  <div className="font-mono text-[10px] uppercase text-purple-400 mb-1">
-                    Inferred Behaviour ({Math.round(ch.confidence * 100)}% conf.)
+                <div className="rounded bg-purple-950/15 border border-purple-900/35 p-2.5">
+                  <div className="font-mono text-[10px] uppercase tracking-wider text-purple-400 mb-1">
+                    Inferred ({Math.round(ch.confidence * 100)}% conf.)
                   </div>
                   <p className="text-slate-300 leading-relaxed">{ch.inference}</p>
                 </div>
@@ -239,41 +246,40 @@ export function IncidentDrawer({
         </div>
       </div>
 
-      {/* AI Threat Investigator & Advisory Recommendations */}
+      {/* AI Investigator & Recommendations */}
       <div className="grid lg:grid-cols-2 gap-5">
         <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-5 space-y-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-sm font-semibold text-slate-100">
               <FileSearch className="w-4 h-4 text-cyan-400" />
-              AI Threat Investigator Report
+              AI Investigation Report
             </div>
             {latestInv && (
               <div className="flex items-center gap-2">
-                <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-300">
+                <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-400">
                   {latestInv.provider}
                 </span>
                 <span
                   className={`font-mono text-[10px] px-2 py-0.5 rounded border ${
                     latestInv.grounding_verified
-                      ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/40"
-                      : "bg-amber-500/15 text-amber-300 border-amber-500/40"
+                      ? "bg-emerald-500/10 text-emerald-300 border-emerald-500/35"
+                      : "bg-amber-500/10 text-amber-300 border-amber-500/35"
                   }`}
                 >
-                  {latestInv.grounding_verified ? "GROUNDING VERIFIED" : "PARTIAL GROUNDING"}
+                  {latestInv.grounding_verified ? "GROUNDED" : "PARTIAL"}
                 </span>
               </div>
             )}
           </div>
 
           {!latestInv ? (
-            <p className="text-xs text-slate-400">
-              No investigation run yet. Click <strong>Run AI Investigation</strong> above to inspect evidence via
-              structured tool calling.
+            <p className="text-xs text-slate-500 leading-relaxed">
+              No investigation run yet. Click <strong className="text-slate-300">AI Investigation</strong> above to inspect evidence via structured tool calling.
             </p>
           ) : (
             <div className="space-y-3 text-xs">
               <div className="space-y-1.5">
-                <div className="font-mono text-[10px] uppercase text-slate-400">Why Suspicious (Evidence-Cited)</div>
+                <div className="font-mono text-[10px] uppercase tracking-wider text-slate-500">Why Suspicious</div>
                 <ul className="space-y-1.5 list-disc list-inside text-slate-300">
                   {(latestInv.structured_report.why_suspicious || []).map((item, i) => (
                     <li key={i} className="leading-relaxed">
@@ -283,9 +289,9 @@ export function IncidentDrawer({
                 </ul>
               </div>
 
-              <div className="space-y-1.5 pt-2 border-t border-slate-800/80">
-                <div className="font-mono text-[10px] uppercase text-slate-400">
-                  Tool-Call Provenance ({latestInv.tool_calls_log.length} DB queries)
+              <div className="space-y-1.5 pt-2 border-t border-slate-800/70">
+                <div className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
+                  Tool Call Provenance ({latestInv.tool_calls_log.length} queries)
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {latestInv.tool_calls_log.map((tc, i) => (
@@ -302,17 +308,15 @@ export function IncidentDrawer({
           )}
         </div>
 
-        {/* Advisory Defensive Recommendations */}
+        {/* Defensive Recommendations */}
         <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-5 space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-sm font-semibold text-slate-100">
-              <ShieldAlert className="w-4 h-4 text-purple-400" />
-              Advisory Defensive Measures (Human-in-the-Loop)
-            </div>
+          <div className="flex items-center gap-2 text-sm font-semibold text-slate-100">
+            <ShieldAlert className="w-4 h-4 text-purple-400" />
+            Defensive Recommendations
           </div>
 
           {recommendations.length === 0 ? (
-            <p className="text-xs text-slate-400">Run investigation to generate grounded defensive recommendations.</p>
+            <p className="text-xs text-slate-500 leading-relaxed">Run investigation to generate grounded defensive recommendations.</p>
           ) : (
             <div className="space-y-2.5">
               {recommendations.map((rec) => (

@@ -109,7 +109,7 @@ export const api = {
   listAdaptations: () => request<AdaptationLog[]>("/api/v1/adaptations"),
 
   listScenarios: () => request<ScenarioInfo[]>("/api/v1/simulations/scenarios"),
-  runScenario: (scenario_id: string, actor_ip?: string) =>
+  runScenario: (scenario_id: string, actor_ip?: string, stepDelaySeconds = 0) =>
     request<{
       scenario_id: string;
       scenario_name: string;
@@ -119,7 +119,11 @@ export const api = {
       canaries_triggered: number;
     }>("/api/v1/simulations/run", {
       method: "POST",
-      body: JSON.stringify({ scenario_id, actor_ip: actor_ip || null }),
+      body: JSON.stringify({
+        scenario_id,
+        actor_ip: actor_ip || null,
+        step_delay_seconds: stepDelaySeconds,
+      }),
     }),
 
   probeLiveDecoyEnv: () => fetch(`${API_BASE}/decoy/api/corp-billing-api/.env`).then((r) => r.json()),

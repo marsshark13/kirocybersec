@@ -190,6 +190,40 @@ def _dispatch_tool(db: Session, name: str, args: Dict[str, Any], default_inciden
     return {"error": f"unknown_tool:{name}"}
 
 
+def _extract_json_object(text: str) -> Optional[Dict[str, Any]]:
+    """Tolerantly extract a JSON object from model output (prose, fences, or mixed)."""
+    if not text:
+        return None
+    cleaned = text.strip()
+
+    # Direct parse
+    try:
+        parsed = json.loads(cleaned)
+        return parsed if isinstance(parsed, dict) else None
+    except json.JSONDecodeError:
+        pass
+
+    # Markdown code fence
+    if cleaned.startswith("```"):
+        body = cleaned.split("\n", 1)[-1].rsplit("```", 1)[0].strip()
+        try:
+            parsed = json.loads(body)
+            return parsed if isinstance(parsed, dict) else None
+        except json.JSONDecodeError:
+            cleaned = body
+
+    # Outermost braces scan
+    start = cleaned.find("{")
+    end = cleaned.rfind("}")
+    if start != -1 and end > start:
+        try:
+            parsed = json.loads(cleaned[start : end + 1])
+            return parsed if isinstance(parsed, dict) else None
+        except json.JSONDecodeError:
+            return None
+    return None
+
+
 def _deterministic_grounded_analysis(
     db: Session,
     incident: Incident,
@@ -356,7 +390,7 @@ def _run_llm_tool_investigation(
 
     tool_calls_log: List[Dict[str, Any]] = []
     try:
-        with httpx.Client(timeout=25.0) as client:
+        with httpx.Client(timeout=60.0) as client:
             for _ in range(4):
                 resp = client.post(
                     url,
@@ -376,14 +410,47 @@ def _run_llm_tool_investigation(
 
                 tool_calls = choice.get("tool_calls") or []
                 if not tool_calls:
-                    content = choice.get("content") or "{}"
-                    # Strip markdown code fences if present
-                    cleaned = content.strip()
-                    if cleaned.startswith("```"):
-                        cleaned = cleaned.split("\n", 1)[-1].rsplit("```", 1)[0].strip()
-                    parsed = json.loads(cleaned)
-                    markdown = parsed.pop("findings_markdown", "Investigation completed.")
-                    return parsed, markdown, tool_calls_log, settings.llm_provider, settings.llm_model
+                    content = choice.get("content") or ""
+                    parsed = _extract_json_object(content)
+
+                    # Repair round: ask the model to re-emit strictly as JSON
+                    if parsed is None:
+                        try:
+                            repair_msgs = messages + [
+                                {
+                                    "role": "user",
+                                    "content": (
+                                        "Your previous message was not valid JSON. Re-emit the report as "
+                                        "ONE JSON object only — no prose, no markdown, no code fences — with "
+                                        "exactly these keys: why_suspicious, inferred_objectives, "
+                                        "evidence_citations, confidence_assessment, recommended_actions, "
+                                        "findings_markdown."
+                                    ),
+                                }
+                            ]
+                            repair_resp = client.post(
+                                url,
+                                headers=headers,
+                                json={
+                                    "model": settings.llm_model,
+                                    "messages": repair_msgs,
+                                    "temperature": 0.0,
+                                },
+                            )
+                            repair_resp.raise_for_status()
+                            parsed = _extract_json_object(
+                                repair_resp.json()["choices"][0]["message"].get("content") or ""
+                            )
+                        except Exception as repair_exc:
+                            logger.warning("LLM JSON repair round failed: %s", repair_exc)
+                            parsed = None
+
+                    if parsed is not None:
+                        markdown = parsed.pop("findings_markdown", None) or content or "Investigation completed."
+                        return parsed, markdown, tool_calls_log, settings.llm_provider, settings.llm_model
+                    # Unparseable content — keep iterating in case the model
+                    # calls tools again, otherwise fall back below.
+                    continue
 
                 for tc in tool_calls:
                     fn_name = tc["function"]["name"]
