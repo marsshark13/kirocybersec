@@ -1,0 +1,1 @@
+"""Simulated deceptive service endpoints."""
