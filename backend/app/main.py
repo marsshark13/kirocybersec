@@ -19,6 +19,14 @@ logger = get_logger("main")
 def create_app(run_startup_seed: bool = True) -> FastAPI:
     settings = get_settings()
 
+    if settings.is_production:
+        logger.info("Starting MIRAGE in PRODUCTION mode (env=%s).", settings.app_env)
+    else:
+        logger.warning(
+            "MIRAGE running in %s mode; do not deploy with development defaults.",
+            settings.app_env,
+        )
+
     @asynccontextmanager
     async def app_lifespan(_app: FastAPI):
         if run_startup_seed:

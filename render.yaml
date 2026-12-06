@@ -14,8 +14,10 @@ services:
         generateValue: true
       - key: SENSOR_API_KEY
         generateValue: true
+      # Replace with your exact frontend origin after first deploy,
+      # e.g. https://mirage-frontend.onrender.com
       - key: CORS_ORIGINS
-        value: "*"
+        value: https://mirage-frontend.onrender.com
       - key: DATABASE_URL
         fromDatabase:
           name: mirage-db
