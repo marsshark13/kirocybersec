@@ -306,6 +306,10 @@ class ScenarioInfo(BaseModel):
 class SimulationRunRequest(BaseModel):
     scenario_id: str = Field(..., min_length=2, max_length=64)
     actor_ip: Optional[str] = Field(default=None, max_length=64)
+    step_delay_seconds: float = Field(default=0.0, ge=0.0, le=5.0, description=(
+        "Delay between replayed attack steps so the intelligence pipeline is "
+        "visible in real time on the live dashboard."
+    ))
 
 
 class SimulationRunResponse(BaseModel):

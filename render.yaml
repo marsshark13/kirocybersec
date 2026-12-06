@@ -29,8 +29,10 @@ services:
     buildCommand: npm install && npm run build
     startCommand: npm run start
     envVars:
+      # Set this to your deployed backend URL after first deploy:
+      # e.g. https://mirage-backend.onrender.com
       - key: NEXT_PUBLIC_API_URL
-        sync: false
+        value: https://mirage-backend.onrender.com
 
 databases:
   - name: mirage-db

@@ -28,7 +28,12 @@ def run_scenario(
     db: Session = Depends(get_db),
 ) -> SimulationRunResponse:
     try:
-        res = run_simulation_scenario(db, payload.scenario_id, actor_ip=payload.actor_ip)
+        res = run_simulation_scenario(
+            db,
+            payload.scenario_id,
+            actor_ip=payload.actor_ip,
+            step_delay=payload.step_delay_seconds,
+        )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
 
@@ -39,7 +44,11 @@ def run_scenario(
         action="simulation_executed",
         resource_type="simulation_scenario",
         resource_id=payload.scenario_id,
-        details={"events_generated": res["events_generated"], "incident_ids": res["incident_ids"]},
+        details={
+            "events_generated": res["events_generated"],
+            "incident_ids": res["incident_ids"],
+            "step_delay_seconds": payload.step_delay_seconds,
+        },
     )
     db.commit()
     return SimulationRunResponse(**res)

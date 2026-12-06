@@ -1,6 +1,7 @@
 """Controlled Synthetic Attack & Benign Noise Simulator (strictly local decoys)."""
 
 from datetime import datetime, timedelta, timezone
+import time
 from typing import Dict, List, Optional
 
 from sqlalchemy import select
@@ -13,7 +14,7 @@ from app.services.collector import ingest_security_event
 SCENARIOS: Dict[str, ScenarioInfo] = {
     "recon_to_canary_exfil": ScenarioInfo(
         id="recon_to_canary_exfil",
-        name="Multi-Stage Recon -> Canary Harvest -> DB Pivot",
+        name="Multi-Stage Recon → Canary Harvest → DB Pivot",
         description=(
             "Simulates an external threat actor probing a decoy Billing API, harvesting a planted "
             "MIRAGE canary credential from /.env, and reusing it against the decoy Ledger DB."
@@ -30,6 +31,17 @@ SCENARIOS: Dict[str, ScenarioInfo] = {
         ),
         category="attack",
         step_count=4,
+    ),
+    "ssh_lateral_movement": ScenarioInfo(
+        id="ssh_lateral_movement",
+        name="SSH Brute-Force → Lateral Movement → Privilege Escalation",
+        description=(
+            "Simulates an attacker brute-forcing the OpenCanary SSH bastion, moving laterally to "
+            "the decoy Billing API, stealing an IAM canary credential, and escalating privileges "
+            "via an admin config override — demonstrating OpenCanary sensor integration."
+        ),
+        category="attack",
+        step_count=5,
     ),
     "benign_healthcheck_noise": ScenarioInfo(
         id="benign_healthcheck_noise",
@@ -52,6 +64,7 @@ def run_simulation_scenario(
     db: Session,
     scenario_id: str,
     actor_ip: Optional[str] = None,
+    step_delay: float = 0.0,
 ) -> dict:
     if scenario_id not in SCENARIOS:
         raise ValueError(f"Unknown scenario_id: {scenario_id}")
@@ -59,16 +72,19 @@ def run_simulation_scenario(
     scenario = SCENARIOS[scenario_id]
     now = datetime.now(timezone.utc)
 
-    # Ensure we resolve seeded assets
+    # Resolve seeded assets
     api_asset = db.scalar(select(DecoyAsset).where(DecoyAsset.endpoint_slug == "corp-billing-api"))
     db_asset = db.scalar(select(DecoyAsset).where(DecoyAsset.endpoint_slug == "ledger-replica-db"))
     auth_asset = db.scalar(select(DecoyAsset).where(DecoyAsset.endpoint_slug == "corp-sso-portal"))
+    bastion_asset = db.scalar(select(DecoyAsset).where(DecoyAsset.endpoint_slug == "opencanary-node-1"))
 
-    # Use deterministic synthetic canary key matching seed value
     seed_canary_token = "mrg_canary_api_billing_9f3a7c21e804"
+    iam_canary_token = "AKIAMIRAGECANARY00192837465"
     canary_obj = db.scalar(select(CanaryToken).where(CanaryToken.label.ilike("%Billing%")))
 
     steps: List[EventIngestRequest] = []
+
+    # ── Scenario 1: Recon → Canary Exfil ────────────────────────────────────
     if scenario_id == "recon_to_canary_exfil":
         ip = actor_ip or "198.51.100.42"
         sess = f"sim-sess-{int(now.timestamp())}"
@@ -133,6 +149,7 @@ def run_simulation_scenario(
             ),
         ]
 
+    # ── Scenario 2: Credential Stuffing → Admin Pivot ────────────────────────
     elif scenario_id == "credential_stuffing_pivot":
         ip = actor_ip or "203.0.113.88"
         sess = f"sim-stuff-{int(now.timestamp())}"
@@ -195,7 +212,95 @@ def run_simulation_scenario(
             ),
         ]
 
-    else:  # benign_healthcheck_noise
+    # ── Scenario 3: SSH Lateral Movement ─────────────────────────────────────
+    elif scenario_id == "ssh_lateral_movement":
+        ip = actor_ip or "192.0.2.200"
+        sess = f"sim-ssh-{int(now.timestamp())}"
+        steps = [
+            # Step 1: SSH brute-force on OpenCanary bastion (native OpenCanary format)
+            EventIngestRequest(
+                asset_id=bastion_asset.id if bastion_asset else None,
+                source_ip=ip,
+                source_port=55210,
+                session_id=sess,
+                user_agent="OpenSSH_8.4p1-scanner",
+                protocol="ssh",
+                action="ssh_login_attempt",
+                target_resource="ssh://opencanary-node-1:22",
+                telemetry_origin="simulated_scenario",
+                is_simulated=True,
+                details={"username": "root", "password": "toor"},
+                timestamp=now - timedelta(seconds=120),
+            ),
+            # Step 2: Second SSH auth failure (triggers brute-force rule)
+            EventIngestRequest(
+                asset_id=bastion_asset.id if bastion_asset else None,
+                source_ip=ip,
+                source_port=55211,
+                session_id=sess,
+                user_agent="OpenSSH_8.4p1-scanner",
+                protocol="ssh",
+                action="ssh_login_attempt",
+                target_resource="ssh://opencanary-node-1:22",
+                telemetry_origin="simulated_scenario",
+                is_simulated=True,
+                details={"username": "deploy", "password": "deploy123"},
+                timestamp=now - timedelta(seconds=90),
+            ),
+            # Step 3: Lateral hop — attacker moves from bastion to billing API
+            EventIngestRequest(
+                asset_id=api_asset.id if api_asset else None,
+                source_ip=ip,
+                source_port=55220,
+                session_id=sess,
+                user_agent="curl/7.88.1",
+                protocol="http",
+                action="sensitive_file_probe",
+                target_resource="/.env",
+                telemetry_origin="simulated_scenario",
+                is_simulated=True,
+                details={"method": "GET", "referer": "internal-pivot"},
+                timestamp=now - timedelta(seconds=60),
+            ),
+            # Step 4: IAM canary credential harvested from cloud metadata lure
+            EventIngestRequest(
+                asset_id=bastion_asset.id if bastion_asset else None,
+                source_ip=ip,
+                source_port=55225,
+                session_id=sess,
+                user_agent="curl/7.88.1",
+                protocol="http",
+                action="sensitive_file_probe",
+                target_resource="/home/deploy/.aws/credentials",
+                telemetry_origin="simulated_scenario",
+                is_simulated=True,
+                submitted_token=iam_canary_token,
+                details={"iam_key_found": iam_canary_token[:20] + "..."},
+                timestamp=now - timedelta(seconds=30),
+            ),
+            # Step 5: Privilege escalation attempt using harvested IAM key
+            EventIngestRequest(
+                asset_id=api_asset.id if api_asset else None,
+                source_ip=ip,
+                source_port=55230,
+                session_id=sess,
+                user_agent="aws-cli/2.15.0",
+                protocol="http",
+                action="priv_esc_attempt",
+                target_resource="/admin/config",
+                telemetry_origin="simulated_scenario",
+                is_simulated=True,
+                submitted_token=iam_canary_token,
+                details={
+                    "privilege_claim": "x-admin-override: true",
+                    "aws_key_used": iam_canary_token[:20] + "...",
+                },
+                timestamp=now,
+            ),
+        ]
+
+    # ── Scenario 4: Benign Noise ──────────────────────────────────────────────
+    else:
         ip = actor_ip or "192.0.2.15"
         sess = f"sim-noise-{int(now.timestamp())}"
         steps = [
@@ -240,12 +345,18 @@ def run_simulation_scenario(
             ),
         ]
 
+    # ── Execute steps ─────────────────────────────────────────────────────────
+    # When `step_delay` > 0 the scenario is replayed in near-real-time so the
+    # intelligence pipeline (detection → correlation → adaptation) is visible
+    # live on the dashboard as each event lands.
     event_ids: List[str] = []
     incident_ids: List[str] = []
     adaptations: List[str] = []
     canaries_triggered = 0
 
-    for step in steps:
+    for idx, step in enumerate(steps):
+        if idx > 0 and step_delay > 0:
+            time.sleep(step_delay)
         res = ingest_security_event(db, step)
         event_ids.append(res["event"].id)
         if res["incident_id"] and res["incident_id"] not in incident_ids:
