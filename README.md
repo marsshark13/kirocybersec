@@ -22,15 +22,51 @@ The "Ask the AI detective" button runs a real OpenAI tool-calling loop (gpt-4o-m
 
 ---
 
-## Quick Demo Script (for judges, ~4 minutes)
+## Quick Demo Script (~4 minutes)
 
-1. Open the dashboard — no sign-in (Public Judge Mode).
+1. Open the dashboard — no sign-in (Public Demo Mode).
 2. Click **"Simulate an attack"** → pick a scenario. Watch events stream into **"Just happened"** with Detected → Connected → Responded per event.
 3. Open the raised attack → read **"What happened, step by step"** (caught on camera vs. best guess).
 4. Click **"Ask the AI detective"** → the report cites only real recorded evidence.
 5. Open the **Attack Map** — attacker → fake target → stolen bait → their goal, left to right. Click any line to see the evidence behind it.
 6. Approve a **"Suggested next move"** — human-in-the-loop, live.
 7. Run **"Check for false alarms"** — a full scanner-noise scenario produces **zero** alerts. That's the signal-in-noise promise.
+
+---
+
+## Tech Stack & Tools
+
+**Backend**
+- **FastAPI** (Python) — REST API + interactive OpenAPI docs
+- **SQLAlchemy 2** (ORM) with **PostgreSQL** in production / SQLite in dev
+- **Pydantic 2 + pydantic-settings** — schemas and environment-driven configuration
+- **PyJWT** — operator authentication and RBAC (admin / analyst / demo roles)
+- **Server-Sent Events (SSE)** — real-time event streaming to the dashboard
+- **httpx** — OpenAI-compatible LLM tool-calling for the AI investigator
+- **Pytest** — 14 automated tests covering API, detection, correlation, deception, and end-to-end flows
+
+**Frontend**
+- **Next.js 15** (App Router) + **TypeScript**
+- **Tailwind CSS** — dark SOC console design system
+- **React Flow (@xyflow/react)** — the interactive Attack Map with observed/inferred edge styling
+- **lucide-react** icons, EventSource for live SSE consumption
+
+**Detection & Intelligence**
+- Deterministic rules engine (SPOT) — recon / SQLi / brute-force / lateral-movement / canary scoring with noise suppression
+- Behavioural correlation engine — attack-chain reconstruction with observed vs. inferred provenance
+- Evidence-grounded AI investigator — OpenAI tool-calling (gpt-4o-mini) + grounding validator + deterministic fallback
+- Adaptive Deception Engine — policy-driven decoy mutation with audit trails
+
+**Deception Surface**
+- Custom decoy endpoints (`/decoy/*`) — fake APIs, databases, identity portals
+- Synthetic bait credentials — API keys, DB passwords, cloud IAM lures
+- **OpenCanary** ingestion adapter — standard honeypot sensor integration
+
+**Infrastructure**
+- **Docker** (non-root container) + **docker-compose** (full local stack)
+- **Railway** — backend hosting + managed PostgreSQL, auto-deploy on push
+- **Vercel** — frontend hosting
+- **GitHub** — source control, CI-ready
 
 ---
 
@@ -97,7 +133,7 @@ All configuration is environment-driven (`backend/.env`, see `.env.example`):
 | `DATABASE_URL` | PostgreSQL connection (SQLite default is dev-only — blocked in production) |
 | `APP_ENV=production` | Enables fail-fast guards: refuses to boot on dev secrets, SQLite, or wildcard CORS |
 | `SECRET_KEY` / `SENSOR_API_KEY` | JWT signing / decoy ingestion auth — must be set in production |
-| `PUBLIC_DEMO_MODE=true` | Judge mode: read/write access without sign-in, full audit logging |
+| `PUBLIC_DEMO_MODE=true` | Open access mode: read/write access without sign-in, full audit logging |
 | `LLM_PROVIDER` / `LLM_API_KEY` / `LLM_MODEL` | Enables the real-LLM investigator (any OpenAI-compatible endpoint via `LLM_BASE_URL`) |
 | `CORS_ORIGINS` | Exact frontend origin(s) — wildcard `*` is blocked in production |
 
