@@ -1,23 +1,20 @@
-﻿"use client";
+"use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   AlertTriangle,
+  ChevronDown,
   Crosshair,
-  Database,
-  Eye,
+  Fish,
   GitBranch,
   KeyRound,
   Lock,
+  Map as MapIcon,
   Play,
   RefreshCw,
   Server,
   Shield,
-  Sliders,
-  Sparkles,
-  Terminal,
-  Zap,
 } from "lucide-react";
 
 import { API_BASE, api, getAuthToken, setAuthToken } from "@/lib/api";
@@ -26,8 +23,8 @@ import type {
   AdaptationLog,
   BehaviouralGraph as BehaviouralGraphData,
   CanaryToken,
-  DeceptionPolicy,
   DecoyAsset,
+  DeceptionPolicy,
   HealthStatus,
   Incident,
   SecurityEvent,
@@ -38,9 +35,48 @@ import { IncidentDrawer } from "./IncidentDrawer";
 import { LivePipelineFeed, type PipelineEvent } from "./LivePipelineFeed";
 import { SeverityBadge } from "./SeverityBadge";
 
-type TabId = "overview" | "graph" | "incidents" | "assets" | "adaptations";
+type TabId = "alerts" | "map" | "targets";
 
-// â”€â”€ Skeleton helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// Scenarios shown to the user in plain language; ids are backend identifiers.
+const SCENARIOS: { id: string; plain: string; hint: string }[] = [
+  {
+    id: "ssh_lateral_movement",
+    plain: "Attacker breaks into a fake server",
+    hint: "Brute-forces the SSH bastion, steals a planted password, escalates",
+  },
+  {
+    id: "recon_to_canary_exfil",
+    plain: "Attacker snoops around and takes the bait",
+    hint: "Probes a fake API, finds a planted password, tries it on a fake database",
+  },
+  {
+    id: "credential_stuffing_pivot",
+    plain: "Attacker guesses passwords on a fake login page",
+    hint: "Repeated login attempts, then tries to reach an admin panel",
+  },
+  {
+    id: "benign_healthcheck_noise",
+    plain: "Check for false alarms",
+    hint: "Routine scanner traffic — MIRAGE should ignore all of it",
+  },
+];
+
+function plainObjective(objective: string): string {
+  const map: Record<string, string> = {
+    credential_harvesting_and_canary_abuse: "Tried to steal planted passwords",
+    reconnaissance_and_probing: "Snooping around",
+    brute_force_attempt: "Guessing passwords",
+    lateral_movement: "Moving between fake systems",
+    privilege_escalation: "Trying to gain admin access",
+    data_exfiltration: "Trying to steal data",
+  };
+  return (
+    map[objective] ??
+    objective.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase())
+  );
+}
+
+// ── Small shared pieces ───────────────────────────────────────────────────────
 function Skeleton({ className }: { className?: string }) {
   return (
     <div
@@ -58,8 +94,7 @@ function KpiSkeleton() {
   );
 }
 
-// â”€â”€ Risk score bar â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-function RiskBar({ score }: { score: number }) {
+function DangerLevel({ score }: { score: number }) {
   const colour =
     score >= 80
       ? "bg-red-500"
@@ -67,25 +102,57 @@ function RiskBar({ score }: { score: number }) {
       ? "bg-orange-500"
       : score >= 30
       ? "bg-amber-400"
-      : "bg-cyan-500";
+      : "bg-slate-600";
+  const label =
+    score >= 80
+      ? "Critical"
+      : score >= 55
+      ? "High"
+      : score >= 30
+      ? "Moderate"
+      : "Low";
   return (
     <div className="flex items-center gap-2">
-      <div className="flex-1 h-1 rounded-full bg-slate-800">
+      <div className="flex-1 h-1.5 rounded-full bg-slate-800">
         <div
-          className={`h-1 rounded-full transition-all duration-700 ${colour}`}
+          className={`h-1.5 rounded-full transition-all duration-700 ${colour}`}
           style={{ width: `${score}%` }}
         />
       </div>
-      <span className="font-mono text-[11px] text-slate-400 w-8 text-right tabular-nums">
-        {score}
+      <span className="text-xs text-slate-400 w-16 text-right">
+        {label} ({score})
       </span>
+    </div>
+  );
+}
+
+function Disclosure({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="pt-2">
+      <button
+        onClick={() => setOpen(!open)}
+        className="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-300 transition"
+      >
+        <ChevronDown
+          className={`w-3.5 h-3.5 transition-transform ${open ? "rotate-180" : ""}`}
+        />
+        {open ? "Hide advanced" : title}
+      </button>
+      {open && <div className="mt-3 space-y-3 animate-fade-in-up">{children}</div>}
     </div>
   );
 }
 
 export function MirageDashboard() {
   const [initialLoaded, setInitialLoaded] = useState(false);
-  const [activeTab, setActiveTab] = useState<TabId>("overview");
+  const [activeTab, setActiveTab] = useState<TabId>("alerts");
   const [health, setHealth] = useState<HealthStatus | null>(null);
   const [assets, setAssets] = useState<DecoyAsset[]>([]);
   const [canaries, setCanaries] = useState<CanaryToken[]>([]);
@@ -100,8 +167,8 @@ export function MirageDashboard() {
   const [selectedIncidentId, setSelectedIncidentId] = useState<string | null>(
     null
   );
-  const [newEventIds, setNewEventIds] = useState<Set<string>>(new Set());
   const [pipelineFeed, setPipelineFeed] = useState<PipelineEvent[]>([]);
+  const [scenarioOpen, setScenarioOpen] = useState(false);
 
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [bannerMsg, setBannerMsg] = useState<string | null>(null);
@@ -137,6 +204,14 @@ export function MirageDashboard() {
   // Debounce ref for SSE-triggered refreshes
   const sseRefreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Close the scenario dropdown when clicking anywhere else
+  useEffect(() => {
+    if (!scenarioOpen) return;
+    const close = () => setScenarioOpen(false);
+    window.addEventListener("click", close);
+    return () => window.removeEventListener("click", close);
+  }, [scenarioOpen]);
+
   const refreshAll = useCallback(async () => {
     try {
       const [h, me, a, c, e, inc, g, p, ad] = await Promise.all([
@@ -154,19 +229,7 @@ export function MirageDashboard() {
       if (me) setOperatorInfo(me);
       setAssets(a);
       setCanaries(c);
-
-      setEvents((prev) => {
-        const prevIds = new Set(prev.map((ev) => ev.id));
-        const brandNew = new Set(
-          e.filter((ev) => !prevIds.has(ev.id)).map((ev) => ev.id)
-        );
-        if (brandNew.size > 0) {
-          setNewEventIds(brandNew);
-          setTimeout(() => setNewEventIds(new Set()), 2500);
-        }
-        return e;
-      });
-
+      setEvents(e);
       setIncidents(inc);
       setGraph(g);
       setPolicies(p);
@@ -177,7 +240,6 @@ export function MirageDashboard() {
       retryCountRef.current = 0;
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Cannot reach MIRAGE backend";
-      // Detect cold-start (503, network error, or connection refused)
       const isColdStart =
         msg.includes("503") ||
         msg.includes("Failed to fetch") ||
@@ -188,7 +250,6 @@ export function MirageDashboard() {
         retryCountRef.current += 1;
         setBackendWaking(true);
         setErrorMsg(null);
-        // Exponential backoff: 3s, 5s, 8s, …
         const delay = Math.min(3000 + retryCountRef.current * 2000, 15000);
         setTimeout(() => refreshAll(), delay);
       } else {
@@ -215,7 +276,6 @@ export function MirageDashboard() {
           const parsed = JSON.parse(msg.data);
           if (parsed.type === "security_event") {
             const p = parsed.payload ?? {};
-            // Capture the full pipeline outcome for the live feed
             const card: PipelineEvent = {
               eventId: String(p.event_id ?? crypto.randomUUID()),
               ts: String(p.timestamp ?? new Date().toISOString()),
@@ -254,23 +314,23 @@ export function MirageDashboard() {
     };
   }, [refreshAll]);
 
-  // â”€â”€ Handlers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Handlers ─────────────────────────────────────────────────────────────────
 
   const handleRunScenario = async (scenarioId: string) => {
     setBusyAction(scenarioId);
     setBannerMsg(null);
     setErrorMsg(null);
+    setScenarioOpen(false);
     try {
       const res = await api.runScenario(scenarioId, undefined, 1.4);
+      const plain = SCENARIOS.find((s) => s.id === scenarioId)?.plain ?? res.scenario_name;
       setBannerMsg(
-        `"${res.scenario_name}" â€” ${res.events_generated} events Â· ` +
-          `${res.incident_ids.length} incident(s) Â· ${res.canaries_triggered} canary hit(s) Â· ` +
-          `${res.adaptations_triggered.length} adaptation(s).`
+        `Demo finished: "${plain}" — ${res.incident_ids.length} attack alert(s) raised, ` +
+          `${res.canaries_triggered} bait password(s) stolen, ${res.adaptations_triggered.length} trap change(s).`
       );
       await refreshAll();
       if (res.incident_ids[0]) {
         setSelectedIncidentId(res.incident_ids[0]);
-        if (res.incident_ids.length > 0) setActiveTab("incidents");
       }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Simulation failed");
@@ -285,18 +345,14 @@ export function MirageDashboard() {
     setErrorMsg(null);
     try {
       if (kind === "env") {
-        const res = await api.probeLiveDecoyEnv();
+        await api.probeLiveDecoyEnv();
         setBannerMsg(
-          `/.env probe captured (ev:${String(
-            res._mirage_telemetry_event_id
-          ).slice(0, 8)}). Canary returned: ${res.BILLING_API_KEY}`
+          "Someone just looked at a fake secrets file — MIRAGE caught it instantly."
         );
       } else {
-        const res = await api.probeLiveDecoyDbWithCanary();
+        await api.probeLiveDecoyDbWithCanary();
         setBannerMsg(
-          `Canary reuse + SQLi captured (ev:${String(
-            res._mirage_telemetry_event_id
-          ).slice(0, 8)}).`
+          "A planted password was used on a fake database — caught and traced."
         );
       }
       await refreshAll();
@@ -338,7 +394,7 @@ export function MirageDashboard() {
       });
       setNewAssetName("");
       setNewAssetSlug("");
-      setBannerMsg("Deceptive asset deployed.");
+      setBannerMsg("New fake target deployed.");
       await refreshAll();
     } catch (err) {
       setErrorMsg(
@@ -361,7 +417,7 @@ export function MirageDashboard() {
       setCreatedCanarySecret(created.synthetic_token_value);
       setNewCanaryLabel("");
       setNewCanaryLocation("");
-      setBannerMsg(`Canary "${created.label}" deployed.`);
+      setBannerMsg(`Bait "${created.label}" planted.`);
       await refreshAll();
     } catch (err) {
       setErrorMsg(
@@ -378,97 +434,80 @@ export function MirageDashboard() {
       setAuthToken(res.access_token);
       setShowLoginModal(false);
       setLoginPass("");
-      setBannerMsg(`Signed in as ${res.username} (${res.role}).`);
+      setBannerMsg(`Signed in as ${res.username}.`);
       await refreshAll();
     } catch {
       setLoginError("Invalid credentials.");
     }
   };
 
-  // â”€â”€ Derived metrics â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Derived metrics ──────────────────────────────────────────────────────────
   const metrics = useMemo(() => {
-    const adaptedAssets = assets.filter((a) => a.status === "adapted").length;
     const triggeredCanaries = canaries.filter(
       (c) => c.trigger_count > 0
     ).length;
-    const criticalHighIncidents = incidents.filter(
+    const seriousIncidents = incidents.filter(
       (i) => i.severity === "critical" || i.severity === "high"
     ).length;
     const noiseFiltered = events.filter(
       (e) => !e.incident_id && e.risk_score < 25
     ).length;
-    return {
-      adaptedAssets,
-      triggeredCanaries,
-      criticalHighIncidents,
-      noiseFiltered,
-    };
-  }, [assets, canaries, incidents, events]);
+    const trapChanges = adaptations.length;
+    return { triggeredCanaries, seriousIncidents, noiseFiltered, trapChanges };
+  }, [canaries, incidents, events, adaptations]);
 
   // ── Loading skeleton ─────────────────────────────────────────────────────────
   if (!initialLoaded) {
     return (
       <div className="min-h-screen bg-[#060911] text-slate-200 flex flex-col">
         <header className="border-b border-slate-800/90 bg-[#0B1120]/90 h-14" />
-        <main className="flex-1 max-w-[1440px] w-full mx-auto px-5 py-5 space-y-5">
+        <main className="flex-1 max-w-[1100px] w-full mx-auto px-5 py-5 space-y-5">
           {backendWaking && (
-            <div className="rounded-xl border border-amber-500/30 bg-amber-950/20 px-4 py-3 flex items-center gap-3 text-xs animate-fade-in-up">
+            <div className="rounded-xl border border-amber-500/30 bg-amber-950/20 px-4 py-3 flex items-center gap-3 text-sm animate-fade-in-up">
               <span className="w-2 h-2 rounded-full bg-amber-400 live-dot shrink-0" />
-              <span className="text-amber-200 font-mono">
-                Backend is waking up (Render free tier cold start) — retrying automatically…
+              <span className="text-amber-200">
+                Connecting to MIRAGE… retrying automatically.
               </span>
             </div>
           )}
           <div className="rounded-xl border border-slate-800 bg-[#0B1120] h-24 animate-pulse" />
-          <div className="grid grid-cols-2 lg:grid-cols-5 gap-3.5">
-            {Array.from({ length: 5 }).map((_, i) => (
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+            {Array.from({ length: 4 }).map((_, i) => (
               <KpiSkeleton key={i} />
             ))}
           </div>
-          <div className="grid lg:grid-cols-12 gap-5">
-            <div className="lg:col-span-5 rounded-xl border border-slate-800 bg-[#0B1120] h-96 animate-pulse" />
-            <div className="lg:col-span-7 rounded-xl border border-slate-800 bg-[#0B1120] h-96 animate-pulse" />
-          </div>
+          <div className="rounded-xl border border-slate-800 bg-[#0B1120] h-96 animate-pulse" />
         </main>
       </div>
     );
   }
 
-  // â”€â”€ Render â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  const selectedIncident = incidents.find((i) => i.id === selectedIncidentId);
+
+  // ── Render ───────────────────────────────────────────────────────────────────
   return (
     <div className="min-h-screen bg-[#060911] text-slate-200 flex flex-col">
-      {/* â”€â”€ Header â”€â”€ */}
+      {/* ── Header ── */}
       <header className="border-b border-slate-800/90 bg-[#0B1120]/95 backdrop-blur sticky top-0 z-30">
-        {/* accent line */}
         <div className="h-[2px] w-full bg-gradient-to-r from-transparent via-cyan-500/60 to-transparent" />
-        <div className="max-w-[1440px] mx-auto px-5 py-3 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5">
+        <div className="max-w-[1100px] mx-auto px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-cyan-500/20 to-purple-600/20 border border-cyan-400/30 flex items-center justify-center glow-cyan">
               <Crosshair className="w-5 h-5 text-cyan-400" />
             </div>
-            <div>
-              <div className="flex items-center gap-2.5">
-                <h1 className="text-base font-bold tracking-widest text-slate-100 uppercase">
-                  MIRAGE
-                </h1>
-                <span className="font-mono text-[10px] uppercase px-2 py-0.5 rounded bg-cyan-500/10 border border-cyan-400/25 text-cyan-400">
-                  Signal in the Noise
-                </span>
-                {health?.public_demo_mode && (
-                  <span className="font-mono text-[10px] uppercase px-2 py-0.5 rounded bg-purple-500/10 border border-purple-400/25 text-purple-300">
-                    Public Demo Â· No Login Required
-                  </span>
-                )}
-              </div>
-              <p className="text-[11px] text-slate-500 mt-0.5">
-                Don&apos;t just detect the threat â€” make the threat reveal itself.
+            <div className="min-w-0">
+              <h1 className="text-base font-bold tracking-wide text-slate-100">
+                MIRAGE
+              </h1>
+              <p className="text-xs text-slate-500 hidden sm:block truncate">
+                We set fake targets. Attackers take the bait. You see everything.
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 text-xs">
+          <div className="flex items-center gap-2 text-sm shrink-0">
             <span
-              className={`inline-flex items-center gap-1.5 font-mono text-[11px] px-2.5 py-1 rounded-md border ${
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-xs ${
                 sseConnected
                   ? "bg-emerald-500/10 border-emerald-500/25 text-emerald-300"
                   : "bg-slate-800/70 border-slate-700 text-slate-500"
@@ -479,18 +518,12 @@ export function MirageDashboard() {
                   sseConnected ? "bg-emerald-400 live-dot" : "bg-slate-600"
                 }`}
               />
-              {sseConnected ? "LIVE" : "OFFLINE"}
+              {sseConnected ? "Live" : "Offline"}
             </span>
-
-            {health && (
-              <span className="font-mono text-[11px] px-2.5 py-1 rounded-md bg-slate-900 border border-slate-800 text-slate-400">
-                {health.ai_provider_mode}
-              </span>
-            )}
 
             <button
               onClick={refreshAll}
-              title="Refresh all data"
+              title="Refresh data"
               className="inline-flex items-center gap-1.5 rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1 text-xs text-slate-400 hover:border-cyan-500/40 hover:text-cyan-300 transition"
             >
               <RefreshCw className="w-3.5 h-3.5" />
@@ -503,225 +536,186 @@ export function MirageDashboard() {
                   setAuthToken(null);
                   refreshAll();
                 }}
-                className="inline-flex items-center gap-1.5 rounded-md border border-purple-500/35 bg-purple-500/10 px-2.5 py-1 font-mono text-[11px] text-purple-300 hover:bg-purple-500/15 transition"
+                className="inline-flex items-center gap-1.5 rounded-md border border-purple-500/35 bg-purple-500/10 px-2.5 py-1 text-xs text-purple-300 hover:bg-purple-500/15 transition"
               >
                 <Lock className="w-3 h-3" />
-                {operatorInfo?.username} Â· {operatorInfo?.role} Â· Sign out
+                {operatorInfo?.username} · Sign out
               </button>
             ) : (
               <button
                 onClick={() => setShowLoginModal(true)}
-                className="inline-flex items-center gap-1.5 rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1 text-[11px] text-slate-400 hover:text-slate-200 hover:border-slate-600 transition"
+                className="inline-flex items-center gap-1.5 rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1 text-xs text-slate-400 hover:text-slate-200 hover:border-slate-600 transition"
               >
                 <Lock className="w-3 h-3" />
-                Operator Login
+                Sign in
               </button>
             )}
           </div>
         </div>
       </header>
 
-      <main className="flex-1 max-w-[1440px] w-full mx-auto px-5 py-5 space-y-5">
-        {/* â”€â”€ Sandbox Bar â”€â”€ */}
+      <main className="flex-1 max-w-[1100px] w-full mx-auto px-5 py-5 space-y-5">
+        {/* ── Demo attack launcher ── */}
         <section className="rounded-xl border border-slate-800/80 bg-gradient-to-r from-[#0B1120] via-[#0d1428] to-[#0e1020] p-4 space-y-3">
-          <div className="flex items-center gap-2.5">
-            <Terminal className="w-4 h-4 text-cyan-400 shrink-0" />
-            <span className="text-xs font-semibold tracking-wide text-slate-200">
-              Threat &amp; Deception Sandbox
-            </span>
-            <span className="text-[11px] text-slate-500 hidden sm:block">
-              Trigger a controlled scenario or probe a live decoy to see SPOT â†’ UNDERSTAND â†’ RESPOND in real time.
-            </span>
-          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            {/* Simulate attack dropdown */}
+            <div className="relative">
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setScenarioOpen(!scenarioOpen);
+                }}
+                disabled={busyAction !== null}
+                className="inline-flex items-center gap-2 rounded-lg bg-cyan-500/15 border border-cyan-400/40 px-4 py-2 text-sm font-medium text-cyan-200 hover:bg-cyan-500/25 disabled:opacity-40 transition"
+              >
+                <Play className="w-4 h-4" />
+                {busyAction && busyAction !== "env" && busyAction !== "db_canary"
+                  ? "Running attack…"
+                  : "Simulate an attack"}
+                <ChevronDown className="w-4 h-4" />
+              </button>
+              {scenarioOpen && (
+                <div className="absolute left-0 top-full mt-2 w-72 sm:w-80 max-w-[calc(100vw-2.5rem)] rounded-xl border border-slate-700 bg-[#0B1120] shadow-2xl z-40 overflow-hidden animate-fade-in-up">
+                  {SCENARIOS.map((s) => (
+                    <button
+                      key={s.id}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleRunScenario(s.id);
+                      }}
+                      className="w-full text-left px-4 py-3 hover:bg-slate-800/60 border-b border-slate-800/60 last:border-b-0 transition"
+                    >
+                      <div className="text-sm font-medium text-slate-100">
+                        {s.plain}
+                      </div>
+                      <div className="text-xs text-slate-500 mt-0.5">
+                        {s.hint}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
 
-          <div className="flex flex-wrap gap-2">
-            <button
-              onClick={() => handleRunScenario("recon_to_canary_exfil")}
-              disabled={busyAction !== null}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-cyan-500/10 border border-cyan-400/35 px-3 py-1.5 text-xs font-medium text-cyan-200 hover:bg-cyan-500/20 disabled:opacity-40 transition"
-            >
-              <Play className="w-3.5 h-3.5" />
-              {busyAction === "recon_to_canary_exfil"
-                ? "Runningâ€¦"
-                : "Recon â†’ Canary Exfil"}
-            </button>
-
-            <button
-              onClick={() => handleRunScenario("credential_stuffing_pivot")}
-              disabled={busyAction !== null}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-purple-500/10 border border-purple-400/35 px-3 py-1.5 text-xs font-medium text-purple-200 hover:bg-purple-500/20 disabled:opacity-40 transition"
-            >
-              <Zap className="w-3.5 h-3.5" />
-              {busyAction === "credential_stuffing_pivot"
-                ? "Runningâ€¦"
-                : "Brute-Force â†’ Admin Pivot"}
-            </button>
-
-            <button
-              onClick={() => handleRunScenario("ssh_lateral_movement")}
-              disabled={busyAction !== null}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-orange-500/10 border border-orange-400/35 px-3 py-1.5 text-xs font-medium text-orange-200 hover:bg-orange-500/20 disabled:opacity-40 transition"
-            >
-              <Server className="w-3.5 h-3.5" />
-              {busyAction === "ssh_lateral_movement"
-                ? "Runningâ€¦"
-                : "SSH Lateral Movement"}
-            </button>
-
-            <button
-              onClick={() => handleRunScenario("benign_healthcheck_noise")}
-              disabled={busyAction !== null}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-slate-800 border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-slate-700 disabled:opacity-40 transition"
-            >
-              <Activity className="w-3.5 h-3.5" />
-              {busyAction === "benign_healthcheck_noise"
-                ? "Runningâ€¦"
-                : "Benign Noise (FP check)"}
-            </button>
-
-            <div className="h-7 w-px bg-slate-800 hidden sm:block self-center mx-1" />
-
-            <button
-              onClick={() => handleLiveDecoyProbe("env")}
-              disabled={busyAction !== null}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500/10 border border-amber-400/35 px-3 py-1.5 text-xs font-medium text-amber-200 hover:bg-amber-500/20 disabled:opacity-40 transition"
-            >
-              <Crosshair className="w-3.5 h-3.5" />
-              Probe: Decoy /.env
-            </button>
-
-            <button
-              onClick={() => handleLiveDecoyProbe("db_canary")}
-              disabled={busyAction !== null}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-red-500/10 border border-red-400/35 px-3 py-1.5 text-xs font-medium text-red-200 hover:bg-red-500/20 disabled:opacity-40 transition"
-            >
-              <Database className="w-3.5 h-3.5" />
-              Probe: Canary DB Reuse
-            </button>
+            <p className="text-xs text-slate-500 flex-1 min-w-[200px]">
+              Watch MIRAGE catch a fake attacker step by step — nothing real is
+              harmed.
+            </p>
           </div>
 
           {bannerMsg && (
-            <div className="rounded-lg border border-cyan-500/25 bg-cyan-950/25 px-3.5 py-2 text-xs text-cyan-200 font-mono leading-relaxed animate-fade-in-up">
-              âœ“ {bannerMsg}
+            <div className="rounded-lg border border-cyan-500/25 bg-cyan-950/25 px-3.5 py-2 text-sm text-cyan-200 animate-fade-in-up">
+              ✓ {bannerMsg}
             </div>
           )}
           {errorMsg && (
-            <div className="rounded-lg border border-red-500/35 bg-red-950/25 px-3.5 py-2 text-xs text-red-300 font-mono animate-fade-in-up">
-              âœ— {errorMsg}
+            <div className="rounded-lg border border-red-500/35 bg-red-950/25 px-3.5 py-2 text-sm text-red-300 animate-fade-in-up">
+              ✗ {errorMsg}
             </div>
           )}
         </section>
 
-        {/* â”€â”€ KPI Cards â”€â”€ */}
-        <section className="grid grid-cols-2 lg:grid-cols-5 gap-3.5">
+        {/* ── KPI cards ── */}
+        <section className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
           <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-4 hover:border-slate-700 transition">
-            <div className="flex items-center justify-between text-xs text-slate-500">
-              <span>Decoy Assets</span>
-              <Server className="w-3.5 h-3.5 text-cyan-400" />
-            </div>
-            <div className="mt-2.5 flex items-baseline gap-2">
-              <span className="text-2xl font-bold font-mono text-slate-100 tabular-nums">
-                {assets.length}
-              </span>
-              <span className="text-xs font-mono text-cyan-400">
-                {metrics.adaptedAssets} adapted
-              </span>
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-4 hover:border-slate-700 transition">
-            <div className="flex items-center justify-between text-xs text-slate-500">
-              <span>Canary Traps</span>
-              <KeyRound className="w-3.5 h-3.5 text-red-400" />
-            </div>
-            <div className="mt-2.5 flex items-baseline gap-2">
-              <span className="text-2xl font-bold font-mono text-slate-100 tabular-nums">
-                {canaries.length}
-              </span>
-              <span
-                className={`text-xs font-mono ${
-                  metrics.triggeredCanaries > 0 ? "text-red-400" : "text-slate-600"
+            <div className="flex items-center justify-between text-sm text-slate-500">
+              <span>Open attacks</span>
+              <AlertTriangle
+                className={`w-4 h-4 ${
+                  metrics.seriousIncidents > 0
+                    ? "text-red-400"
+                    : "text-slate-600"
                 }`}
-              >
-                {metrics.triggeredCanaries} triggered
-              </span>
+              />
             </div>
-          </div>
-
-          <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-4 hover:border-slate-700 transition">
-            <div className="flex items-center justify-between text-xs text-slate-500">
-              <span>Active Incidents</span>
-              <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
-            </div>
-            <div className="mt-2.5 flex items-baseline gap-2">
-              <span className="text-2xl font-bold font-mono text-slate-100 tabular-nums">
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className="text-3xl font-bold text-slate-100 tabular-nums">
                 {incidents.length}
               </span>
-              <span
-                className={`text-xs font-mono ${
-                  metrics.criticalHighIncidents > 0 ? "text-red-400" : "text-slate-600"
+              {metrics.seriousIncidents > 0 && (
+                <span className="text-xs text-red-400">
+                  {metrics.seriousIncidents} serious
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-4 hover:border-slate-700 transition">
+            <div className="flex items-center justify-between text-sm text-slate-500">
+              <span>Bait stolen</span>
+              <KeyRound
+                className={`w-4 h-4 ${
+                  metrics.triggeredCanaries > 0
+                    ? "text-red-400"
+                    : "text-slate-600"
                 }`}
-              >
-                {metrics.criticalHighIncidents} high/crit
+              />
+            </div>
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className="text-3xl font-bold text-slate-100 tabular-nums">
+                {metrics.triggeredCanaries}
+              </span>
+              <span className="text-xs text-slate-500">
+                of {canaries.length} planted
               </span>
             </div>
           </div>
 
           <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-4 hover:border-slate-700 transition">
-            <div className="flex items-center justify-between text-xs text-slate-500">
-              <span>Noise Suppressed</span>
-              <Eye className="w-3.5 h-3.5 text-slate-500" />
+            <div className="flex items-center justify-between text-sm text-slate-500">
+              <span>False alarms</span>
+              <Shield className="w-4 h-4 text-emerald-400" />
             </div>
-            <div className="mt-2.5 flex items-baseline gap-2">
-              <span className="text-2xl font-bold font-mono text-slate-100 tabular-nums">
-                {metrics.noiseFiltered}
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className="text-3xl font-bold text-emerald-400 tabular-nums">
+                0
               </span>
-              <span className="text-xs font-mono text-slate-500">events</span>
+              <span className="text-xs text-slate-500 truncate">
+                {metrics.noiseFiltered} harmless events ignored
+              </span>
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-4 col-span-2 lg:col-span-1 hover:border-slate-700 transition">
-            <div className="flex items-center justify-between text-xs text-slate-500">
-              <span>Adaptations</span>
-              <Sparkles className="w-3.5 h-3.5 text-purple-400" />
+          <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-4 hover:border-slate-700 transition">
+            <div className="flex items-center justify-between text-sm text-slate-500">
+              <span>Fake targets</span>
+              <Server className="w-4 h-4 text-cyan-400" />
             </div>
-            <div className="mt-2.5 flex items-baseline gap-2">
-              <span className="text-2xl font-bold font-mono text-slate-100 tabular-nums">
-                {adaptations.length}
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className="text-3xl font-bold text-slate-100 tabular-nums">
+                {assets.length}
               </span>
-              <span className="text-xs font-mono text-purple-300">
-                {policies.filter((p) => p.enabled).length} policies on
+              <span className="text-xs text-purple-300">
+                {metrics.trapChanges} trap changes
               </span>
             </div>
           </div>
         </section>
 
-        {/* â”€â”€ Navigation Tabs â”€â”€ */}
-        <nav className="flex flex-wrap gap-1.5 border-b border-slate-800/80 pb-2">
+        {/* ── Navigation tabs ── */}
+        <nav className="flex flex-wrap gap-2 border-b border-slate-800/80 pb-2">
           {(
             [
-              ["overview", "Overview", Shield],
-              ["graph", "Behaviour Graph", GitBranch],
-              ["incidents", "Incidents", AlertTriangle],
-              ["assets", "Assets & Canaries", Server],
-              ["adaptations", "Adaptations", Sliders],
+              ["alerts", "Attacks", AlertTriangle],
+              ["map", "Attack Map", MapIcon],
+              ["targets", "Fake Targets", Fish],
             ] as const
           ).map(([id, label, Icon]) => (
             <button
               key={id}
               onClick={() => setActiveTab(id)}
-              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-medium transition ${
+              className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition ${
                 activeTab === id
                   ? "bg-cyan-500/12 text-cyan-300 border border-cyan-400/35"
                   : "text-slate-500 hover:text-slate-200 hover:bg-slate-900/60 border border-transparent"
               }`}
             >
-              <Icon className="w-3.5 h-3.5" />
+              <Icon className="w-4 h-4" />
               {label}
-              {id === "incidents" && incidents.length > 0 && (
+              {id === "alerts" && incidents.length > 0 && (
                 <span
-                  className={`font-mono text-[10px] px-1.5 py-0.5 rounded-full ${
-                    metrics.criticalHighIncidents > 0
+                  className={`text-xs px-1.5 py-0.5 rounded-full ${
+                    metrics.seriousIncidents > 0
                       ? "bg-red-500/20 text-red-300"
                       : "bg-slate-800 text-slate-400"
                   }`}
@@ -733,170 +727,86 @@ export function MirageDashboard() {
           ))}
         </nav>
 
-        {/* â”€â”€ Tab: Overview â”€â”€ */}
-        {activeTab === "overview" && (
+        {/* ── Tab: Attacks ── */}
+        {activeTab === "alerts" && (
           <div className="space-y-5 animate-fade-in-up">
             <LivePipelineFeed items={pipelineFeed} live={sseConnected} />
-            <div className="grid lg:grid-cols-12 gap-5">
-            {/* Incidents column */}
-            <div className="lg:col-span-5 rounded-xl border border-slate-800 bg-[#0B1120] p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-slate-100">
-                  Threat Incidents
-                </h2>
-                <span className="font-mono text-[10px] text-slate-600 uppercase tracking-wider">
-                  SPOT â†’ UNDERSTAND
-                </span>
-              </div>
-              <div className="space-y-2.5 max-h-[540px] overflow-y-auto pr-1">
+
+            <div className="grid lg:grid-cols-12 gap-5 items-start">
+              {/* Attack list */}
+              <div className="lg:col-span-5 space-y-2.5 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto lg:pr-1">
                 {incidents.length === 0 ? (
-                  <div className="py-12 text-center space-y-3">
-                    <div className="w-10 h-10 mx-auto rounded-full bg-slate-800/60 border border-slate-700 flex items-center justify-center">
-                      <Shield className="w-5 h-5 text-slate-600" />
+                  <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-10 text-center space-y-3">
+                    <div className="w-12 h-12 mx-auto rounded-full bg-slate-800/60 border border-slate-700 flex items-center justify-center">
+                      <Shield className="w-6 h-6 text-slate-600" />
                     </div>
+                    <p className="text-sm text-slate-400">
+                      No attacks caught yet.
+                    </p>
                     <p className="text-xs text-slate-500">
-                      No incidents yet â€” run a scenario above.
+                      Try “Simulate an attack” above — MIRAGE will catch it.
                     </p>
                   </div>
                 ) : (
                   incidents.map((inc) => (
                     <button
                       key={inc.id}
-                      onClick={() => {
-                        setSelectedIncidentId(inc.id);
-                        setActiveTab("incidents");
-                      }}
-                      className="w-full text-left rounded-lg border border-slate-800/80 bg-[#060911] hover:border-cyan-500/40 hover:bg-cyan-950/10 p-3.5 space-y-2.5 transition"
+                      onClick={() => setSelectedIncidentId(inc.id)}
+                      className={`w-full text-left rounded-xl border p-4 space-y-2.5 transition ${
+                        selectedIncidentId === inc.id
+                          ? "border-cyan-400/50 bg-cyan-950/15"
+                          : "border-slate-800 bg-[#0B1120] hover:border-slate-700 hover:bg-slate-900/40"
+                      }`}
                     >
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center justify-between">
                         <SeverityBadge severity={inc.severity} />
-                        <span className="font-mono text-[10px] uppercase text-slate-600">
-                          {inc.status}
+                        <span className="text-xs text-slate-500">
+                          {relativeTime(inc.last_seen_at)}
                         </span>
                       </div>
-                      <div className="text-xs font-semibold text-slate-100 leading-snug">
-                        {inc.title}
+                      <div className="text-sm font-semibold text-slate-100 leading-snug">
+                        {plainObjective(inc.suspected_objective)}
                       </div>
-                      <RiskBar score={inc.risk_score} />
-                      <div className="flex items-center justify-between text-[10px] font-mono">
-                        <span className="text-purple-300">
-                          {inc.suspected_objective.replace(/_/g, " ")}
-                        </span>
-                        <span className="text-slate-600">
-                          conf {Math.round(inc.confidence * 100)}%
-                        </span>
+                      <div className="text-xs text-slate-500">
+                        Attacker {inc.primary_actor_ip} · {inc.title}
                       </div>
+                      <DangerLevel score={inc.risk_score} />
                     </button>
                   ))
                 )}
               </div>
-            </div>
 
-            {/* Event stream column */}
-            <div className="lg:col-span-7 rounded-xl border border-slate-800 bg-[#0B1120] p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-slate-100">
-                  Deception Telemetry
-                </h2>
-                <span className="font-mono text-[11px] text-slate-600">
-                  latest {events.length}
-                </span>
-              </div>
-              <div className="space-y-1.5 max-h-[540px] overflow-y-auto pr-1">
-                {events.length === 0 ? (
-                  <div className="py-12 text-center space-y-3">
-                    <div className="w-10 h-10 mx-auto rounded-full bg-slate-800/60 border border-slate-700 flex items-center justify-center">
-                      <Activity className="w-5 h-5 text-slate-600" />
-                    </div>
-                    <p className="text-xs text-slate-500">
-                      Waiting for telemetry. Probe a decoy or run a scenario.
-                    </p>
-                  </div>
+              {/* Incident detail */}
+              <div className="lg:col-span-7">
+                {selectedIncidentId ? (
+                  <ErrorBoundary fallback={<PanelErrorFallback />}>
+                    <IncidentDrawer
+                      incidentId={selectedIncidentId}
+                      onUpdated={refreshAll}
+                    />
+                  </ErrorBoundary>
                 ) : (
-                  events.map((ev) => (
-                    <div
-                      key={ev.id}
-                      className={`rounded-lg border px-3.5 py-2.5 text-xs flex flex-col gap-1.5 transition-all duration-500 ${
-                        newEventIds.has(ev.id)
-                          ? "border-cyan-500/50 bg-cyan-950/15"
-                          : "border-slate-800/70 bg-[#060911]"
-                      }`}
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <SeverityBadge severity={ev.severity} />
-                          <span className="font-mono text-slate-200 font-medium">
-                            {ev.action}
-                          </span>
-                          <span className="font-mono text-cyan-300">
-                            {ev.target_resource}
-                          </span>
-                          <span
-                            className={`font-mono text-[10px] px-1.5 py-0.5 rounded border ${
-                              ev.telemetry_origin === "simulated_scenario"
-                                ? "bg-purple-500/10 border-purple-500/25 text-purple-300"
-                                : ev.telemetry_origin === "opencanary"
-                                ? "bg-orange-500/10 border-orange-500/25 text-orange-300"
-                                : "bg-cyan-500/10 border-cyan-500/25 text-cyan-300"
-                            }`}
-                          >
-                            {ev.telemetry_origin === "simulated_scenario"
-                              ? "SIM"
-                              : ev.telemetry_origin.toUpperCase()}
-                          </span>
-                          {ev.canary_id && (
-                            <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-red-500/15 border border-red-500/35 text-red-300 animate-pulse">
-                              âš¡ CANARY HIT
-                            </span>
-                          )}
-                        </div>
-                        <span className="font-mono text-[11px] text-slate-600">
-                          {ev.source_ip}
-                        </span>
-                      </div>
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                        <span className="font-mono text-slate-600">
-                          {(ev.matched_rules || [])
-                            .map((r) => r.rule_id)
-                            .join(", ") || "no rules matched"}
-                        </span>
-                        <div className="flex items-center gap-2">
-                          <span
-                            className={`font-mono text-[11px] font-semibold tabular-nums ${
-                              ev.risk_score >= 80
-                                ? "text-red-400"
-                                : ev.risk_score >= 55
-                                ? "text-orange-400"
-                                : ev.risk_score >= 30
-                                ? "text-amber-400"
-                                : "text-slate-600"
-                            }`}
-                          >
-                            {ev.risk_score}
-                          </span>
-                          <span className="text-slate-700 font-mono">
-                            {relativeTime(ev.timestamp)}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  ))
+                  <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-10 text-center text-sm text-slate-500">
+                    {incidents.length > 0
+                      ? "Pick an attack on the left to see the full story."
+                      : "Attack details will appear here."}
+                  </div>
                 )}
               </div>
-            </div>
             </div>
           </div>
         )}
 
-        {/* â”€â”€ Tab: Graph â”€â”€ */}
-        {activeTab === "graph" && (
+        {/* ── Tab: Attack Map ── */}
+        {activeTab === "map" && (
           <section className="rounded-xl border border-slate-800 bg-[#0B1120] p-5 space-y-4 animate-fade-in-up">
             <div>
-              <h2 className="text-sm font-semibold text-slate-100">
-                Global Behaviour Graph
+              <h2 className="text-base font-semibold text-slate-100">
+                Attack Map
               </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Correlates threat actors, deceptive assets, triggered canary credentials, and inferred objectives across all incidents.
+              <p className="text-sm text-slate-500 mt-0.5">
+                How the attacker moved through our fake systems. Solid lines =
+                caught on camera. Dashed lines = our best guess.
               </p>
             </div>
             <ErrorBoundary fallback={<PanelErrorFallback />}>
@@ -905,397 +815,245 @@ export function MirageDashboard() {
           </section>
         )}
 
-        {/* â”€â”€ Tab: Incidents â”€â”€ */}
-        {activeTab === "incidents" && (
-          <div className="grid lg:grid-cols-12 gap-5 animate-fade-in-up">
-            <div className="lg:col-span-4 space-y-2">
-              {incidents.length === 0 ? (
-                <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-8 text-center space-y-3">
-                  <div className="w-10 h-10 mx-auto rounded-full bg-slate-800/60 border border-slate-700 flex items-center justify-center">
-                    <Shield className="w-5 h-5 text-slate-600" />
-                  </div>
-                  <p className="text-xs text-slate-500">No incidents yet.</p>
-                </div>
-              ) : (
-                incidents.map((inc) => (
-                  <button
-                    key={inc.id}
-                    onClick={() => setSelectedIncidentId(inc.id)}
-                    className={`w-full text-left rounded-xl border p-3.5 space-y-2 transition ${
-                      selectedIncidentId === inc.id
-                        ? "border-cyan-400/50 bg-cyan-950/15"
-                        : "border-slate-800 bg-[#0B1120] hover:border-slate-700 hover:bg-slate-900/40"
-                    }`}
+        {/* ── Tab: Fake Targets ── */}
+        {activeTab === "targets" && (
+          <div className="space-y-5 animate-fade-in-up">
+            {/* Fake targets */}
+            <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-5 space-y-3">
+              <div>
+                <h2 className="text-base font-semibold text-slate-100">
+                  Fake Targets
+                </h2>
+                <p className="text-sm text-slate-500 mt-0.5">
+                  Decoy systems nobody legitimate would ever touch. Any contact
+                  is an intruder.
+                </p>
+              </div>
+              <div className="grid md:grid-cols-2 gap-3">
+                {assets.map((asset) => (
+                  <div
+                    key={asset.id}
+                    className="rounded-lg border border-slate-800 bg-[#060911] p-4 space-y-2"
                   >
-                    <div className="flex items-center justify-between">
-                      <SeverityBadge severity={inc.severity} />
-                      <span className="font-mono text-[10px] text-slate-600 uppercase">
-                        {inc.status}
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-slate-100 text-sm">
+                        {asset.name}
+                      </span>
+                      <span
+                        className={`text-xs px-2 py-0.5 rounded border ${
+                          asset.status === "adapted"
+                            ? "bg-purple-500/15 border-purple-400/35 text-purple-300"
+                            : asset.status === "quarantined"
+                            ? "bg-red-500/15 border-red-400/35 text-red-300"
+                            : asset.status === "disabled"
+                            ? "bg-slate-700/60 border-slate-600 text-slate-500"
+                            : "bg-emerald-500/10 border-emerald-500/35 text-emerald-300"
+                        }`}
+                      >
+                        {asset.status === "adapted"
+                          ? "trap changed"
+                          : asset.status === "quarantined"
+                          ? "locked down"
+                          : asset.status === "disabled"
+                          ? "paused"
+                          : "active"}
                       </span>
                     </div>
-                    <div className="text-xs font-semibold text-slate-100 leading-snug">
-                      {inc.title}
+                    <div className="text-xs text-slate-500">
+                      {asset.asset_type === "database"
+                        ? "Fake database"
+                        : asset.asset_type === "identity"
+                        ? "Fake login page"
+                        : asset.asset_type === "server"
+                        ? "Fake server"
+                        : "Fake API"}{" "}
+                      · {canaries.filter((c) => c.asset_id === asset.id).length}{" "}
+                      bait(s) planted
                     </div>
-                    <RiskBar score={inc.risk_score} />
-                    <div className="text-[11px] font-mono text-slate-600">
-                      {inc.primary_actor_ip} Â· {relativeTime(inc.last_seen_at)}
-                    </div>
-                  </button>
-                ))
-              )}
-            </div>
-            <div className="lg:col-span-8">
-              {selectedIncidentId ? (
-                <ErrorBoundary fallback={<PanelErrorFallback />}>
-                  <IncidentDrawer
-                    incidentId={selectedIncidentId}
-                    onUpdated={refreshAll}
-                  />
-                </ErrorBoundary>
-              ) : (
-                <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-8 text-center text-xs text-slate-500">
-                  Select an incident to investigate.
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* â”€â”€ Tab: Assets â”€â”€ */}
-        {activeTab === "assets" && (
-          <div className="grid lg:grid-cols-12 gap-5 animate-fade-in-up">
-            <div className="lg:col-span-7 space-y-4">
-              {/* Asset registry */}
-              <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-5 space-y-3">
-                <h2 className="text-sm font-semibold text-slate-100">
-                  Deceptive Assets
-                </h2>
-                <div className="space-y-3">
-                  {assets.map((asset) => (
-                    <div
-                      key={asset.id}
-                      className="rounded-lg border border-slate-800 bg-[#060911] p-4 space-y-2 text-xs"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                          <span className="font-semibold text-slate-100">
-                            {asset.name}
-                          </span>
-                          <span className="ml-2 font-mono text-[11px] text-cyan-400">
-                            /{asset.endpoint_slug}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono text-[10px] uppercase px-2 py-0.5 rounded bg-slate-800 text-slate-400">
-                            {asset.asset_type} Â· {asset.protocol}
-                          </span>
-                          <span
-                            className={`font-mono text-[10px] uppercase px-2 py-0.5 rounded border ${
-                              asset.status === "adapted"
-                                ? "bg-purple-500/15 border-purple-400/35 text-purple-300"
-                                : asset.status === "quarantined"
-                                ? "bg-red-500/15 border-red-400/35 text-red-300"
-                                : asset.status === "disabled"
-                                ? "bg-slate-700/60 border-slate-600 text-slate-500"
-                                : "bg-emerald-500/10 border-emerald-500/35 text-emerald-300"
-                            }`}
-                          >
-                            {asset.status}
-                          </span>
-                          <span
-                            className={`font-mono text-[10px] uppercase px-2 py-0.5 rounded ${
-                              asset.exposure_level === "high"
-                                ? "bg-red-500/10 text-red-400"
-                                : asset.exposure_level === "medium"
-                                ? "bg-amber-500/10 text-amber-400"
-                                : "bg-slate-800 text-slate-500"
-                            }`}
-                          >
-                            {asset.exposure_level} exposure
-                          </span>
-                        </div>
-                      </div>
+                    <Disclosure title="Show technical details">
                       <pre className="rounded bg-[#0B1120] border border-slate-800/70 p-2.5 text-[11px] font-mono text-slate-400 overflow-x-auto">
                         {JSON.stringify(asset.deception_profile, null, 2)}
                       </pre>
-                    </div>
-                  ))}
-                </div>
+                    </Disclosure>
+                  </div>
+                ))}
               </div>
 
-              {/* Deploy new asset */}
-              <form
-                onSubmit={handleCreateAsset}
-                className="rounded-xl border border-slate-800 bg-[#0B1120] p-5 space-y-3"
-              >
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                  Deploy New Asset
-                </h3>
-                <div className="grid sm:grid-cols-3 gap-2.5 text-xs">
-                  <input
-                    value={newAssetName}
-                    onChange={(e) => setNewAssetName(e.target.value)}
-                    placeholder="Name (e.g. HR Payroll API)"
-                    className="rounded-lg border border-slate-700 bg-[#060911] px-3 py-2 text-slate-200 placeholder-slate-600 focus:border-cyan-500/60 focus:outline-none transition"
-                    required
-                  />
-                  <input
-                    value={newAssetSlug}
-                    onChange={(e) => setNewAssetSlug(e.target.value)}
-                    placeholder="slug (e.g. hr-payroll)"
-                    className="rounded-lg border border-slate-700 bg-[#060911] px-3 py-2 font-mono text-slate-200 placeholder-slate-600 focus:border-cyan-500/60 focus:outline-none transition"
-                    required
-                  />
-                  <select
-                    value={newAssetType}
-                    onChange={(e) => setNewAssetType(e.target.value)}
-                    className="rounded-lg border border-slate-700 bg-[#060911] px-3 py-2 text-slate-200 focus:border-cyan-500/60 focus:outline-none transition"
+              {/* Advanced: create forms */}
+              <Disclosure title="Show advanced: add a fake target or bait password">
+                <div className="grid md:grid-cols-2 gap-4">
+                  <form
+                    onSubmit={handleCreateAsset}
+                    className="rounded-xl border border-slate-800 bg-[#060911] p-4 space-y-3"
                   >
-                    <option value="api">API Decoy</option>
-                    <option value="database">Database Decoy</option>
-                    <option value="server">Server Decoy</option>
-                    <option value="identity">Identity / SSO Decoy</option>
-                  </select>
+                    <h3 className="text-sm font-semibold text-slate-300">
+                      Add a fake target
+                    </h3>
+                    <div className="space-y-2.5 text-sm">
+                      <input
+                        value={newAssetName}
+                        onChange={(e) => setNewAssetName(e.target.value)}
+                        placeholder="Name (e.g. HR Payroll API)"
+                        className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-slate-200 placeholder-slate-600 focus:border-cyan-500/60 focus:outline-none transition"
+                        required
+                      />
+                      <input
+                        value={newAssetSlug}
+                        onChange={(e) => setNewAssetSlug(e.target.value)}
+                        placeholder="Short code (e.g. hr-payroll)"
+                        className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 font-mono text-slate-200 placeholder-slate-600 focus:border-cyan-500/60 focus:outline-none transition"
+                        required
+                      />
+                      <select
+                        value={newAssetType}
+                        onChange={(e) => setNewAssetType(e.target.value)}
+                        className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-slate-200 focus:border-cyan-500/60 focus:outline-none transition"
+                      >
+                        <option value="api">Fake API</option>
+                        <option value="database">Fake database</option>
+                        <option value="server">Fake server</option>
+                        <option value="identity">Fake login page</option>
+                      </select>
+                    </div>
+                    <button
+                      type="submit"
+                      className="rounded-lg bg-cyan-500/15 border border-cyan-400/35 px-4 py-1.5 text-sm font-medium text-cyan-200 hover:bg-cyan-500/25 transition"
+                    >
+                      Deploy
+                    </button>
+                  </form>
+
+                  <form
+                    onSubmit={handleDeployCanary}
+                    className="rounded-xl border border-slate-800 bg-[#060911] p-4 space-y-3"
+                  >
+                    <h3 className="text-sm font-semibold text-slate-300">
+                      Plant a bait password
+                    </h3>
+                    <div className="space-y-2.5 text-sm">
+                      <input
+                        value={newCanaryLabel}
+                        onChange={(e) => setNewCanaryLabel(e.target.value)}
+                        placeholder="Label (e.g. CI/CD Deploy Token)"
+                        className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-slate-200 placeholder-slate-600 focus:border-cyan-500/60 focus:outline-none transition"
+                        required
+                      />
+                      <input
+                        value={newCanaryLocation}
+                        onChange={(e) => setNewCanaryLocation(e.target.value)}
+                        placeholder="Where to hide it (path)"
+                        className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 font-mono text-slate-200 placeholder-slate-600 focus:border-cyan-500/60 focus:outline-none transition"
+                        required
+                      />
+                      <select
+                        value={newCanaryType}
+                        onChange={(e) => setNewCanaryType(e.target.value)}
+                        className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-slate-200 focus:border-cyan-500/60 focus:outline-none transition"
+                      >
+                        <option value="api_key">Fake API key</option>
+                        <option value="db_credential">Fake database password</option>
+                        <option value="aws_style_key">Fake cloud key</option>
+                        <option value="document">Fake document</option>
+                      </select>
+                    </div>
+                    <button
+                      type="submit"
+                      className="rounded-lg bg-purple-500/15 border border-purple-400/35 px-4 py-1.5 text-sm font-medium text-purple-200 hover:bg-purple-500/25 transition"
+                    >
+                      Plant bait
+                    </button>
+                    {createdCanarySecret && (
+                      <div className="rounded bg-amber-950/25 border border-amber-500/35 p-2.5 font-mono text-[11px] text-amber-200 break-all animate-fade-in-up">
+                        <span className="text-amber-400 font-semibold">
+                          Bait created
+                        </span>{" "}
+                        (fake value, safe to share): {createdCanarySecret}
+                      </div>
+                    )}
+                  </form>
                 </div>
-                <button
-                  type="submit"
-                  className="rounded-lg bg-cyan-500/15 border border-cyan-400/35 px-4 py-1.5 text-xs font-medium text-cyan-200 hover:bg-cyan-500/25 transition"
-                >
-                  Deploy
-                </button>
-              </form>
+              </Disclosure>
             </div>
 
-            {/* Canary vault */}
-            <div className="lg:col-span-5 space-y-4">
-              <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-5 space-y-3">
-                <h2 className="text-sm font-semibold text-slate-100">
-                  Canary Vault
+            {/* Trap changes */}
+            <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-5 space-y-3">
+              <div>
+                <h2 className="text-base font-semibold text-slate-100">
+                  Automatic Trap Changes
                 </h2>
-                {canaries.length === 0 ? (
-                  <div className="py-10 text-center space-y-3">
-                    <div className="w-10 h-10 mx-auto rounded-full bg-slate-800/60 border border-slate-700 flex items-center justify-center">
-                      <KeyRound className="w-5 h-5 text-slate-600" />
-                    </div>
-                    <p className="text-xs text-slate-500">
-                      No canary tokens deployed.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="space-y-2.5">
-                    {canaries.map((c) => (
-                      <div
-                        key={c.id}
-                        className={`rounded-lg border bg-[#060911] p-3.5 text-xs space-y-1.5 transition ${
-                          c.trigger_count > 0
-                            ? "border-red-500/35"
-                            : "border-slate-800"
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-semibold text-slate-100">
-                            {c.label}
-                          </span>
-                          <span
-                            className={`font-mono text-[10px] uppercase px-2 py-0.5 rounded border ${
-                              c.trigger_count > 0
-                                ? "bg-red-500/15 border-red-500/35 text-red-300"
-                                : "bg-cyan-500/10 border-cyan-500/25 text-cyan-300"
-                            }`}
-                          >
-                            {c.status} Â· {c.trigger_count} hits
-                          </span>
-                        </div>
-                        <div className="font-mono text-[11px] text-amber-300">
-                          {c.token_preview}
-                        </div>
-                        <div className="font-mono text-[11px] text-slate-600">
-                          {c.placement_location}
-                        </div>
-                        {c.last_triggered_at && (
-                          <div className="font-mono text-[10px] text-red-400">
-                            Last hit {relativeTime(c.last_triggered_at)}
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
+                <p className="text-sm text-slate-500 mt-0.5">
+                  When an attack happens, MIRAGE changes the fake targets to
+                  learn more — safely, and always logged.
+                </p>
               </div>
 
-              {/* Mint canary */}
-              <form
-                onSubmit={handleDeployCanary}
-                className="rounded-xl border border-slate-800 bg-[#0B1120] p-5 space-y-3"
-              >
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                  Mint Canary Credential
-                </h3>
-                <div className="space-y-2.5 text-xs">
-                  <input
-                    value={newCanaryLabel}
-                    onChange={(e) => setNewCanaryLabel(e.target.value)}
-                    placeholder="Label (e.g. CI/CD Deploy Token)"
-                    className="w-full rounded-lg border border-slate-700 bg-[#060911] px-3 py-2 text-slate-200 placeholder-slate-600 focus:border-cyan-500/60 focus:outline-none transition"
-                    required
-                  />
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <select
-                      value={newCanaryType}
-                      onChange={(e) => setNewCanaryType(e.target.value)}
-                      className="rounded-lg border border-slate-700 bg-[#060911] px-3 py-2 text-slate-200 focus:border-cyan-500/60 focus:outline-none transition"
-                    >
-                      <option value="api_key">API Key</option>
-                      <option value="db_credential">DB Credential</option>
-                      <option value="aws_style_key">Cloud IAM Key</option>
-                      <option value="document">Canary Document</option>
-                    </select>
-                    <input
-                      value={newCanaryLocation}
-                      onChange={(e) => setNewCanaryLocation(e.target.value)}
-                      placeholder="Placement path"
-                      className="rounded-lg border border-slate-700 bg-[#060911] px-3 py-2 font-mono text-slate-200 placeholder-slate-600 focus:border-cyan-500/60 focus:outline-none transition"
-                      required
-                    />
-                  </div>
-                </div>
-                <button
-                  type="submit"
-                  className="rounded-lg bg-purple-500/15 border border-purple-400/35 px-4 py-1.5 text-xs font-medium text-purple-200 hover:bg-purple-500/25 transition"
-                >
-                  Mint Token
-                </button>
-                {createdCanarySecret && (
-                  <div className="rounded bg-amber-950/25 border border-amber-500/35 p-2.5 font-mono text-[11px] text-amber-200 break-all animate-fade-in-up">
-                    <span className="text-amber-400 font-semibold">
-                      Synthetic token
-                    </span>{" "}
-                    (use against any decoy endpoint):{" "}
-                    {createdCanarySecret}
-                  </div>
-                )}
-              </form>
-            </div>
-          </div>
-        )}
-
-        {/* â”€â”€ Tab: Adaptations â”€â”€ */}
-        {activeTab === "adaptations" && (
-          <div className="grid lg:grid-cols-12 gap-5 animate-fade-in-up">
-            {/* Policies */}
-            <div className="lg:col-span-5 rounded-xl border border-slate-800 bg-[#0B1120] p-5 space-y-3">
-              <h2 className="text-sm font-semibold text-slate-100">
-                Deception Policies
-              </h2>
-              {policies.length === 0 ? (
-                <div className="py-8 text-center space-y-3">
-                  <div className="w-10 h-10 mx-auto rounded-full bg-slate-800/60 border border-slate-700 flex items-center justify-center">
-                    <Sliders className="w-5 h-5 text-slate-600" />
-                  </div>
-                  <p className="text-xs text-slate-500">No policies loaded.</p>
-                </div>
-              ) : (
-                <div className="space-y-3">
+              {policies.length > 0 && (
+                <div className="flex flex-wrap gap-2 pb-1">
                   {policies.map((pol) => (
-                    <div
+                    <button
                       key={pol.id}
-                      className="rounded-lg border border-slate-800 bg-[#060911] p-3.5 text-xs space-y-2"
+                      onClick={() => handleTogglePolicy(pol)}
+                      title={pol.description}
+                      className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs border transition ${
+                        pol.enabled
+                          ? "bg-emerald-500/10 border-emerald-500/35 text-emerald-300 hover:bg-emerald-500/20"
+                          : "bg-slate-800/60 border-slate-700 text-slate-500 hover:bg-slate-700/60"
+                      }`}
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono font-semibold text-cyan-300">
-                          {pol.name}
-                        </span>
-                        <button
-                          onClick={() => handleTogglePolicy(pol)}
-                          className={`font-mono text-[10px] uppercase px-2.5 py-1 rounded border transition ${
-                            pol.enabled
-                              ? "bg-emerald-500/10 border-emerald-500/35 text-emerald-300 hover:bg-emerald-500/20"
-                              : "bg-slate-800/60 border-slate-700 text-slate-500 hover:bg-slate-700/60"
-                          }`}
-                        >
-                          {pol.enabled ? "â— ON" : "â—‹ OFF"}
-                        </button>
-                      </div>
-                      <p className="text-slate-400 leading-relaxed">
-                        {pol.description}
-                      </p>
-                      <div className="flex items-center gap-3 font-mono text-[10px] text-slate-600">
-                        <span>
-                          action:{" "}
-                          <span className="text-purple-300">
-                            {String(pol.adaptation_action?.type)}
-                          </span>
-                        </span>
-                        <span>cooldown: {pol.cooldown_seconds}s</span>
-                        <span>priority: {pol.priority}</span>
-                      </div>
-                    </div>
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          pol.enabled ? "bg-emerald-400" : "bg-slate-600"
+                        }`}
+                      />
+                      {pol.enabled ? "On" : "Off"}
+                    </button>
                   ))}
                 </div>
               )}
-            </div>
-
-            {/* Adaptation audit log */}
-            <div className="lg:col-span-7 rounded-xl border border-slate-800 bg-[#0B1120] p-5 space-y-3">
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-slate-100">
-                  Adaptation History
-                </h2>
-                <span className="font-mono text-[11px] text-slate-600">
-                  {adaptations.length} recorded
-                </span>
-              </div>
 
               {adaptations.length === 0 ? (
-                <div className="py-12 text-center space-y-3">
-                  <div className="w-10 h-10 mx-auto rounded-full bg-slate-800/60 border border-slate-700 flex items-center justify-center">
-                    <Sparkles className="w-5 h-5 text-slate-600" />
-                  </div>
-                  <p className="text-xs text-slate-500">
-                    No adaptations triggered yet.
-                  </p>
-                  <p className="text-[11px] text-slate-600">
-                    Run an attack scenario â€” the deception engine will respond automatically.
-                  </p>
-                </div>
+                <p className="text-sm text-slate-500 py-6 text-center">
+                  No trap changes yet — run a simulated attack to see MIRAGE
+                  respond.
+                </p>
               ) : (
-                <div className="space-y-3 max-h-[600px] overflow-y-auto pr-1">
+                <div className="space-y-3 max-h-[500px] overflow-y-auto pr-1">
                   {adaptations.map((ad) => (
                     <div
                       key={ad.id}
-                      className="rounded-lg border border-slate-800 bg-[#060911] p-4 text-xs space-y-2.5"
+                      className="rounded-lg border border-slate-800 bg-[#060911] p-4 space-y-2"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-mono font-semibold text-purple-300">
-                          {ad.action_taken}
+                        <span className="text-sm font-semibold text-purple-300">
+                          {ad.action_taken.replace(/_/g, " ")}
                         </span>
-                        <div className="flex items-center gap-2 font-mono text-[11px] text-slate-600">
-                          <span>{ad.triggered_by}</span>
-                          <span>Â·</span>
-                          <span>{relativeTime(ad.created_at)}</span>
-                        </div>
+                        <span className="text-xs text-slate-500">
+                          {relativeTime(ad.created_at)}
+                        </span>
                       </div>
-                      <p className="text-slate-300 leading-relaxed">
+                      <p className="text-sm text-slate-300 leading-relaxed">
                         {ad.reason}
                       </p>
-                      <div className="grid sm:grid-cols-2 gap-2.5 font-mono text-[10px]">
-                        <div className="rounded bg-[#0B1120] border border-slate-800 p-2 overflow-x-auto">
-                          <div className="text-slate-600 mb-1 uppercase tracking-wider">
-                            Before
+                      <Disclosure title="Show what changed">
+                        <div className="grid sm:grid-cols-2 gap-2.5 font-mono text-[11px]">
+                          <div className="rounded bg-[#0B1120] border border-slate-800 p-2 overflow-x-auto">
+                            <div className="text-slate-600 mb-1 uppercase tracking-wider">
+                              Before
+                            </div>
+                            <pre className="text-slate-400">
+                              {JSON.stringify(ad.previous_config, null, 2)}
+                            </pre>
                           </div>
-                          <pre className="text-slate-400">
-                            {JSON.stringify(ad.previous_config, null, 2)}
-                          </pre>
-                        </div>
-                        <div className="rounded bg-[#0B1120] border border-purple-900/35 p-2 overflow-x-auto">
-                          <div className="text-purple-400 mb-1 uppercase tracking-wider">
-                            After
+                          <div className="rounded bg-[#0B1120] border border-purple-900/35 p-2 overflow-x-auto">
+                            <div className="text-purple-400 mb-1 uppercase tracking-wider">
+                              After
+                            </div>
+                            <pre className="text-cyan-200">
+                              {JSON.stringify(ad.new_config, null, 2)}
+                            </pre>
                           </div>
-                          <pre className="text-cyan-200">
-                            {JSON.stringify(ad.new_config, null, 2)}
-                          </pre>
                         </div>
-                      </div>
+                      </Disclosure>
                     </div>
                   ))}
                 </div>
@@ -1305,7 +1063,7 @@ export function MirageDashboard() {
         )}
       </main>
 
-      {/* â”€â”€ Operator Login Modal â”€â”€ */}
+      {/* ── Operator Login Modal ── */}
       {showLoginModal && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
           <form
@@ -1313,34 +1071,30 @@ export function MirageDashboard() {
             className="w-full max-w-sm rounded-xl border border-slate-700/80 bg-[#0B1120] p-6 space-y-4 shadow-2xl animate-fade-in-up"
           >
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-7 h-7 rounded-lg bg-cyan-500/15 border border-cyan-400/30 flex items-center justify-center">
-                  <Lock className="w-3.5 h-3.5 text-cyan-400" />
-                </div>
-                <h3 className="text-sm font-semibold text-slate-100">
-                  Operator Sign-In
-                </h3>
-              </div>
+              <h3 className="text-base font-semibold text-slate-100">
+                Operator Sign-In
+              </h3>
               <button
                 type="button"
                 onClick={() => {
                   setShowLoginModal(false);
                   setLoginError(null);
                 }}
-                className="text-xs text-slate-600 hover:text-slate-200 font-mono transition"
+                className="text-slate-600 hover:text-slate-200 transition"
               >
-                âœ•
+                ✕
               </button>
             </div>
-            <p className="text-xs text-slate-500 leading-relaxed">
-              Public demo mode is active â€” login is optional. Sign in with RBAC credentials for full write access.
+            <p className="text-sm text-slate-500 leading-relaxed">
+              Not needed for the demo — this is only for security operators
+              managing the platform.
             </p>
             <div className="space-y-2.5">
               <input
                 value={loginUser}
                 onChange={(e) => setLoginUser(e.target.value)}
                 placeholder="Username"
-                className="w-full rounded-lg border border-slate-700 bg-[#060911] px-3 py-2 text-xs text-slate-200 placeholder-slate-600 focus:border-cyan-500/60 focus:outline-none transition"
+                className="w-full rounded-lg border border-slate-700 bg-[#060911] px-3 py-2 text-sm text-slate-200 placeholder-slate-600 focus:border-cyan-500/60 focus:outline-none transition"
                 autoComplete="username"
               />
               <input
@@ -1348,24 +1102,21 @@ export function MirageDashboard() {
                 value={loginPass}
                 onChange={(e) => setLoginPass(e.target.value)}
                 placeholder="Password"
-                className="w-full rounded-lg border border-slate-700 bg-[#060911] px-3 py-2 text-xs text-slate-200 placeholder-slate-600 focus:border-cyan-500/60 focus:outline-none transition"
+                className="w-full rounded-lg border border-slate-700 bg-[#060911] px-3 py-2 text-sm text-slate-200 placeholder-slate-600 focus:border-cyan-500/60 focus:outline-none transition"
                 autoComplete="current-password"
               />
             </div>
             {loginError && (
-              <p className="text-xs text-red-400 font-mono animate-fade-in-up">
+              <p className="text-sm text-red-400 animate-fade-in-up">
                 {loginError}
               </p>
             )}
             <button
               type="submit"
-              className="w-full rounded-lg bg-cyan-500/15 border border-cyan-400/35 py-2 text-xs font-medium text-cyan-200 hover:bg-cyan-500/25 transition"
+              className="w-full rounded-lg bg-cyan-500/15 border border-cyan-400/35 py-2 text-sm font-medium text-cyan-200 hover:bg-cyan-500/25 transition"
             >
               Sign In
             </button>
-            <p className="text-[11px] text-slate-600 text-center font-mono">
-              demo: admin / mirage-admin-demo!
-            </p>
           </form>
         </div>
       )}

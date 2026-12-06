@@ -25,13 +25,11 @@ export interface PipelineEvent {
 
 function StageChip({
   stage,
-  label,
   detail,
   accent,
   active,
 }: {
   stage: string;
-  label: string;
   detail: string;
   accent: "cyan" | "purple" | "emerald";
   active: boolean;
@@ -42,21 +40,21 @@ function StageChip({
     emerald: "border-emerald-500/40 bg-emerald-950/20 text-emerald-300",
   } as const;
   const dim = "border-slate-800 bg-[#0B1120] text-slate-500";
+  const icons = { cyan: Eye, purple: GitBranch, emerald: Shield } as const;
+  const Icon = icons[accent];
 
   return (
     <div
-      className={`rounded-lg border px-3 py-2 flex-1 min-w-[200px] transition-colors duration-700 ${
+      className={`rounded-lg border px-3 py-2 flex-1 min-w-[190px] transition-colors duration-700 ${
         active ? accents[accent] : dim
       }`}
     >
-      <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-widest opacity-90">
-        {stage === "SPOT" && <Eye className="w-3 h-3" />}
-        {stage === "UNDERSTAND" && <GitBranch className="w-3 h-3" />}
-        {stage === "RESPOND" && <Shield className="w-3 h-3" />}
-        {stage} · {label}
+      <div className="flex items-center gap-1.5 text-xs font-medium">
+        <Icon className="w-3.5 h-3.5" />
+        {stage}
       </div>
       <div
-        className={`text-[11px] leading-snug mt-1 ${
+        className={`text-xs leading-snug mt-1 ${
           active ? "text-slate-200" : "text-slate-600"
         }`}
       >
@@ -80,25 +78,25 @@ export function LivePipelineFeed({
           <Waves
             className={`w-4 h-4 ${live ? "text-cyan-400" : "text-slate-600"}`}
           />
-          <h2 className="text-sm font-semibold text-slate-100">
-            Live Intelligence Pipeline
+          <h2 className="text-base font-semibold text-slate-100">
+            Just happened
           </h2>
-          <span className="text-[11px] text-slate-500">
-            real-time SPOT → UNDERSTAND → RESPOND processing
+          <span className="text-xs text-slate-500">
+            newest activity, as MIRAGE saw it
           </span>
         </div>
         {live && (
-          <span className="font-mono text-[10px] uppercase px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-300">
-            streaming
+          <span className="text-xs px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-300">
+            live
           </span>
         )}
       </div>
 
       {items.length === 0 ? (
-        <div className="py-8 text-center space-y-2">
-          <p className="text-xs text-slate-500">
-            Pipeline idle — run a scenario or probe a decoy to watch events
-            processed in real time.
+        <div className="py-8 text-center">
+          <p className="text-sm text-slate-500">
+            Nothing yet — simulate an attack above to watch MIRAGE catch it in
+            real time.
           </p>
         </div>
       ) : (
@@ -113,71 +111,61 @@ export function LivePipelineFeed({
               }`}
             >
               {/* Event header */}
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-slate-200 font-medium">
-                    {ev.action}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2 text-sm">
+                  <SeverityBadge severity={ev.severity} />
+                  <span className="text-slate-200 font-medium">
+                    {ev.action.replace(/_/g, " ")}
                   </span>
-                  <span className="font-mono text-cyan-300">
-                    {ev.target}
-                  </span>
-                  <span className="font-mono text-slate-500">
-                    from {ev.sourceIp}
-                  </span>
+                  <span className="text-cyan-300">{ev.target}</span>
                   <span
-                    className={`font-mono text-[10px] px-1.5 py-0.5 rounded border ${
+                    className={`text-xs px-1.5 py-0.5 rounded border ${
                       ev.origin === "simulated_scenario"
                         ? "bg-purple-500/10 border-purple-500/30 text-purple-300"
                         : "bg-cyan-500/10 border-cyan-500/30 text-cyan-300"
                     }`}
                   >
                     {ev.origin === "simulated_scenario"
-                      ? "SIMULATED"
-                      : ev.origin.toUpperCase()}
+                      ? "demo"
+                      : "real probe"}
                   </span>
+                  {ev.canaryLabel && (
+                    <span className="text-xs px-1.5 py-0.5 rounded bg-red-500/15 border border-red-500/35 text-red-300">
+                      bait stolen: {ev.canaryLabel}
+                    </span>
+                  )}
                 </div>
-                <span className="font-mono text-[11px] text-slate-500">
+                <span className="text-xs text-slate-500">
                   {relativeTime(ev.ts)}
                 </span>
               </div>
 
-              {/* Three-stage pipeline */}
+              {/* Three plain-language stages */}
               <div className="flex flex-col sm:flex-row gap-2">
                 <StageChip
-                  stage="SPOT"
-                  label="detect"
+                  stage="Detected"
                   accent="cyan"
                   active
-                  detail={
-                    ev.rules.length > 0
-                      ? `${ev.rules.join(", ")} · risk ${ev.risk}/100`
-                      : `no rules matched · risk ${ev.risk}/100`
-                  }
+                  detail={`Suspicious activity spotted · danger ${ev.risk}/100`}
                 />
                 <StageChip
-                  stage="UNDERSTAND"
-                  label="correlate"
+                  stage="Connected"
                   accent="purple"
                   active={!!ev.incidentId}
                   detail={
                     ev.incidentId
-                      ? `${ev.incidentObjective?.replace(/_/g, " ") ?? "correlated"}${
-                          ev.incidentRisk != null
-                            ? ` · ${ev.incidentRisk}/100`
-                            : ""
-                        }${ev.canaryLabel ? ` · canary "${ev.canaryLabel}"` : ""}`
-                      : "below promotion threshold — noise filtered"
+                      ? "Part of a bigger attack pattern — grouped into one alert"
+                      : "Not threatening enough to raise an alarm"
                   }
                 />
                 <StageChip
-                  stage="RESPOND"
-                  label="adapt"
+                  stage="Responded"
                   accent="emerald"
                   active={ev.adaptationActions.length > 0}
                   detail={
                     ev.adaptationActions.length > 0
-                      ? ev.adaptationActions.join(", ")
-                      : "no adaptation triggered"
+                      ? "Fake targets adjusted automatically"
+                      : "No change needed"
                   }
                 />
               </div>
