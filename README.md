@@ -2,22 +2,62 @@
 
 > **Signal in the Noise** · *Don't just detect the threat. Make the threat reveal itself.*
 
-MIRAGE creates controlled deceptive environments (simulated APIs, databases, identity portals, synthetic canary credentials, and an OpenCanary ingestion adapter) that turn suspicious attacker interactions into high-signal security intelligence.
+MIRAGE sets fake targets — fake APIs, fake databases, fake login pages, planted bait credentials — and turns every interaction with them into high-signal threat intelligence. Real users never touch fake systems, so **any contact is an intruder**, which means near-zero false positives.
+
+**Live demo (no login required):** https://frontend-five-gamma-48.vercel.app
 
 ---
 
-## Core Capabilities
+## How It Works — Three Plain Steps
 
-- **SPOT:** Deterministic threat detection engine (zero LLM dependency) scoring reconnaissance, SQL/path probing, brute-force attempts, lateral asset hopping, and canary triggers while suppressing benign background noise.
-- **UNDERSTAND:** Behavioural Correlation Engine & Interactive **React Flow Behavioural Intelligence Graph** separating **Observed Telemetry** (solid cyan edges) from **Inferred Relationships** (dashed purple edges), plus chronological **Attack Story Reconstruction** and an evidence-grounded **AI Threat Investigator** (with structured tool calling and deterministic fallback).
-- **RESPOND:** Policy-driven **Adaptive Deception Engine** that dynamically mutates decoy lures, banners, routes, and tarpits with full before/after audit trails, alongside human-in-the-loop advisory recommendations.
-- **Public Judge Mode (`PUBLIC_DEMO_MODE=true`):** Opens directly into the live SOC Control Plane with zero login friction while maintaining optional RBAC operator sign-in and full audit logging.
+| Step | What it does | Under the hood |
+|---|---|---|
+| **Detected** | Every interaction with a decoy is scored for hostile intent while benign background noise (health checks, scanners) is suppressed. | Deterministic rules engine (SPOT) — zero LLM dependency, zero false-positive tuning needed |
+| **Connected** | Events are correlated into a single attack with a step-by-step story and an interactive **Attack Map** separating what was *caught on camera* from what is *our best guess*. | Behavioural correlation engine + React Flow graph with observed/inferred edge provenance |
+| **Responded** | Fake targets mutate automatically (new lures, banners, tarpits) under whitelisted non-destructive policies — with a full audit trail. Human analysts approve every AI recommendation before anything executes. | Adaptive Deception Engine + evidence-grounded AI investigator (human-in-the-loop) |
+
+### The AI Investigator (evidence-grounded, never hallucinates)
+
+The "Ask the AI detective" button runs a real OpenAI tool-calling loop (gpt-4o-mini): the model **must** query incident telemetry through five structured tools before writing its report. A grounding validator then strips any citation that doesn't match a real recorded event — fabricated evidence is rejected, not displayed. If no LLM key is configured (or the call fails), it silently falls back to a deterministic investigator, so the demo never breaks.
 
 ---
 
-## Quick Start (Local Development)
+## Quick Demo Script (for judges, ~4 minutes)
 
-### 1. Backend (FastAPI + SQLAlchemy)
+1. Open the dashboard — no sign-in (Public Judge Mode).
+2. Click **"Simulate an attack"** → pick a scenario. Watch events stream into **"Just happened"** with Detected → Connected → Responded per event.
+3. Open the raised attack → read **"What happened, step by step"** (caught on camera vs. best guess).
+4. Click **"Ask the AI detective"** → the report cites only real recorded evidence.
+5. Open the **Attack Map** — attacker → fake target → stolen bait → their goal, left to right. Click any line to see the evidence behind it.
+6. Approve a **"Suggested next move"** — human-in-the-loop, live.
+7. Run **"Check for false alarms"** — a full scanner-noise scenario produces **zero** alerts. That's the signal-in-noise promise.
+
+---
+
+## Architecture
+
+```
+frontend/          Next.js 15 + Tailwind + React Flow (Vercel)
+  src/components/  MirageDashboard (3 plain tabs: Attacks / Attack Map / Fake Targets),
+                   IncidentDrawer (attack story + AI report), BehaviouralGraph,
+                   LivePipelineFeed (SSE realtime)
+backend/           FastAPI + SQLAlchemy 2 + JWT (Railway, Docker)
+  app/services/    detection (SPOT), correlation, deception engine, simulator,
+                   investigator (LLM tool-calling + deterministic fallback),
+                   collector (OpenCanary adapter), canaries, audit
+  /decoy/*         the live trap endpoints — probe them and you become telemetry
+  /api/v1/*        incidents, events (SSE stream), assets, canaries, policies,
+                   simulations, auth, audit-logs
+PostgreSQL         Railway managed database (auto-seeded on startup)
+```
+
+**Real-time pipeline:** the backend broadcasts every event over SSE; the frontend's Live Pipeline feed shows each event flowing through Detection → Correlation → Response in near real time.
+
+---
+
+## Run It Locally
+
+### Backend
 ```powershell
 cd backend
 python -m venv .venv
@@ -25,46 +65,58 @@ python -m venv .venv
 pip install -r requirements.txt
 uvicorn app.main:app --reload --port 8000
 ```
-The backend auto-initializes the database (`mirage_local.db` locally, or PostgreSQL via `DATABASE_URL`) and seeds decoy assets, canary traps, deception policies, and an initial Signal-in-the-Noise demonstration baseline.
+The backend auto-creates `mirage_local.db`, seeds decoy assets, bait credentials, deception policies, and a demo baseline. Interactive API docs: `http://localhost:8000/docs`
 
-Run backend tests:
-```powershell
-cd backend
-.\.venv\Scripts\python.exe -m pytest -v
-```
-
-### 2. Frontend (Next.js + Tailwind + React Flow)
+### Frontend
 ```powershell
 cd frontend
 npm install
 npm run dev
 ```
-Open `http://localhost:3000` — no login required.
+Open `http://localhost:3000` — no login required. Set `NEXT_PUBLIC_API_URL` in `frontend/.env` to point at a remote backend.
 
----
+### Tests
+```powershell
+cd backend
+.\.venv\Scripts\python.exe -m pytest -v    # 14 tests
+```
 
-## Docker Compose (PostgreSQL + Backend + Frontend)
+### Docker Compose (PostgreSQL + backend + frontend)
 ```bash
 docker compose up --build
 ```
 
 ---
 
-## Public Cloud Deployment (Shareable Judge URL — No Login Required)
+## Configuration
 
-### Option A: Render Blueprint (`render.yaml`)
-1. Push this repository to GitHub.
-2. In Render, choose **New -> Blueprint** and select the repo (`render.yaml` provisions `mirage-db` PostgreSQL, `mirage-backend`, and `mirage-frontend` with `PUBLIC_DEMO_MODE=true`).
-3. Set `NEXT_PUBLIC_API_URL` on `mirage-frontend` to the deployed `mirage-backend` URL (`https://<mirage-backend>.onrender.com`), then trigger a frontend redeploy.
+All configuration is environment-driven (`backend/.env`, see `.env.example`):
 
-### Option B: Render/Railway (Backend) + Vercel (Frontend)
-1. Deploy `backend/` using `backend/Dockerfile` with `PUBLIC_DEMO_MODE=true` and `CORS_ORIGINS=https://<your-vercel-app>.vercel.app`.
-2. Deploy `frontend/` to Vercel with root directory `frontend` and environment variable `NEXT_PUBLIC_API_URL=https://<your-backend-url>`.
-3. Share the Vercel URL with judges — they can immediately explore incidents, trigger simulations, probe `/decoy/*` trap endpoints, inspect the Behavioural Graph, and run investigations without signing in.
+| Variable | Purpose |
+|---|---|
+| `DATABASE_URL` | PostgreSQL connection (SQLite default is dev-only — blocked in production) |
+| `APP_ENV=production` | Enables fail-fast guards: refuses to boot on dev secrets, SQLite, or wildcard CORS |
+| `SECRET_KEY` / `SENSOR_API_KEY` | JWT signing / decoy ingestion auth — must be set in production |
+| `PUBLIC_DEMO_MODE=true` | Judge mode: read/write access without sign-in, full audit logging |
+| `LLM_PROVIDER` / `LLM_API_KEY` / `LLM_MODEL` | Enables the real-LLM investigator (any OpenAI-compatible endpoint via `LLM_BASE_URL`) |
+| `CORS_ORIGINS` | Exact frontend origin(s) — wildcard `*` is blocked in production |
+
+---
+
+## Deployment
+
+- **Frontend:** Vercel (`frontend/` root), `NEXT_PUBLIC_API_URL` → backend URL
+- **Backend:** Railway (deploys `backend/Dockerfile`, non-root container) + Railway PostgreSQL
+- **Also supported:** Render Blueprint (`render.yaml`), docker-compose
+
+Health check: `GET /api/v1/health` reports database dialect, detection engine, and AI provider mode.
 
 ---
 
 ## Safety & Security Guardrails
-- All deceptive assets and canary tokens (`mrg_canary_*`, `AKIAMIRAGECANARY*`) are strictly synthetic.
-- Simulated scenarios run only against local decoy surfaces and are explicitly tagged `telemetry_origin="simulated_scenario"` vs live `/decoy/*` sensor hits (`decoy_sensor`) and `opencanary`.
-- Adaptive deception mutates only internal decoy configurations within whitelisted non-destructive policies; AI investigator recommendations remain advisory until approved by an analyst.
+
+- All deceptive assets and bait credentials (`mrg_canary_*`, `AKIAMIRAGECANARY*`) are **strictly synthetic** — nothing real is ever at risk.
+- Telemetry is tagged by origin: `simulated_scenario` vs live `/decoy/*` sensor hits (`decoy_sensor`) vs `opencanary`.
+- Adaptive deception mutates only internal decoy configurations under whitelisted non-destructive policies.
+- AI recommendations are advisory-only until approved by a human, and every decision is audit-logged.
+- The AI investigator's citations are machine-validated against recorded telemetry; fabricated references are stripped.
